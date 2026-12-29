@@ -1,11 +1,11 @@
-/* Lampa OLED Suite v1.1.0 | Samsung TV / Tizen | Generated via npm run build */
+/* Lampa OLED Suite v1.2.0 | Samsung TV / Tizen | Generated via npm run build */
 
 (function () {
 
   'use strict';
 
   /* ========== 00_core.js ========== */
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var NS = 'oled_suite';
 
   var SCRIPT_ORIGIN = '';
@@ -752,6 +752,7 @@
     var score = audio.preferred ? 2000 : audio.safe ? 1000 : audio.status === 'silent' ? -1000 : 0;
     score += res === 2160 ? 400 : res === 1080 ? 220 : res === 720 ? 90 : 0;
     if (hdrOk) score += hdr.type === 'hdr10plus' ? 180 : 140;
+    else if (!dvRisk && /^(hdr10plus|hdr10|hdr)$/.test(hdr.type)) score += hdr.type === 'hdr10plus' ? 95 : 75;
     if (dvRisk) score -= hdr.type === 'dv_only' ? 1700 : 1100;
     if (cam) score -= 2200;
     if (!options.isSeries && size) {
@@ -838,8 +839,9 @@
     var state = component._oledSort = {
       reset: function (next) { data = next; previous = null; },
       active: function () { return !!previous; },
-      select: function () {
+      select: function (persist) {
         if (!smartEnabled() || !data.Results.length) return;
+        if (persist !== false) Suite.setPref('oled_sort_active', true);
         if (!previous) previous = data.Results.slice();
         sortSmart(data.Results, movie);
         component.applyFilter();
@@ -852,6 +854,7 @@
       if (previous) {
         data.Results = previous;
         previous = null;
+        Suite.setPref('oled_sort_active', false);
       }
       return nativeSort.apply(this, arguments);
     };
@@ -882,7 +885,12 @@
           }
           // The native callback will populate general, sort, then build the filters.
           attachSort(slide.component, data, params.movie);
-          return complete.apply(this, arguments);
+          var res = complete.apply(this, arguments);
+          if (smartEnabled() && Suite.getPref('oled_sort_active', false) === true &&
+              slide.component && slide.component._oledSort && !slide.component._oledSort.active()) {
+            slide.component._oledSort.select(false);
+          }
+          return res;
         };
       }
       return get.apply(this, arguments);
@@ -1825,67 +1833,81 @@
     var lang = Suite.getLang();
     var excludeRu = Suite.getPref('oled_exclude_ru', true) === true;
     var prompt = buildVerdictPrompt(movie, taste, lang, excludeRu);
+    var request = null;
 
-    var request = callAiEndpoint('verdict', {
-      movie: {
-        title: movie.title || movie.name || '',
-        original_title: movie.original_title || movie.original_name || '',
-        year: String(movie.release_date || movie.first_air_date || '').slice(0, 4),
-        overview: String(movie.overview || '').slice(0, 350),
-        is_tv: Boolean(movie.number_of_seasons || movie.first_air_date)
-      },
-      taste: taste,
-      lang: lang,
-      exclude_ru: excludeRu,
-      model: Suite.getGeminiModel()
-    }, prompt, VERDICT_SCHEMA, function (res) {
-      if (closed) return;
-      if (!res || !res.verdict) {
-        box.text(Suite.t('ai_invalid'));
-        return;
-      }
-      var similar = res.similar || [];
-      resolveTmdbBatch(similar, excludeRu, function (resolved) {
+    function runRequest() {
+      box.html('<div class="oled-empty">' + Suite.esc(Suite.t('ai_thinking')) + '</div>');
+      request = callAiEndpoint('verdict', {
+        movie: {
+          title: movie.title || movie.name || '',
+          original_title: movie.original_title || movie.original_name || '',
+          year: String(movie.release_date || movie.first_air_date || '').slice(0, 4),
+          overview: String(movie.overview || '').slice(0, 350),
+          is_tv: Boolean(movie.number_of_seasons || movie.first_air_date)
+        },
+        taste: taste,
+        lang: lang,
+        exclude_ru: excludeRu,
+        model: Suite.getGeminiModel()
+      }, prompt, VERDICT_SCHEMA, function (res) {
+        if (closed) return;
+        if (!res || !res.verdict) {
+          box.text(Suite.t('ai_invalid'));
+          return;
+        }
+        var similar = res.similar || [];
+        resolveTmdbBatch(similar, excludeRu, function (resolved) {
+          if (closed) return;
+          box.empty();
+          box.append('<div class="oled-ai-summary">' + Suite.esc(res.verdict || '') + '</div>');
+          if (res.oled_tip) {
+            box.append('<div class="oled-ai-tip"><strong>' + Suite.esc(Suite.t('ai_audio_tip')) + ':</strong> ' + Suite.esc(res.oled_tip) + '</div>');
+          }
+          if (resolved.length) {
+            box.append('<div class="oled-ai-section-title">' + Suite.esc(Suite.t('ai_similar_title')) + '</div>');
+            for (var i = 0; i < resolved.length; i++) {
+              (function (entry) {
+                var c = entry.card;
+                var t = c.title || c.name || '';
+                var yr = String(c.release_date || c.first_air_date || '').slice(0, 4);
+                var rating = c.vote_average ? Number(c.vote_average).toFixed(1) : '';
+                var poster = tmdbPoster(c);
+                var row = window.$(
+                  '<div class="oled-ai-rec selector">' +
+                    (poster ? '<img class="oled-ai-rec__poster" src="' + Suite.esc(poster) + '" alt="">' : '') +
+                    '<div class="oled-ai-rec__body">' +
+                      '<div class="oled-ai-rec__title">' + Suite.esc(t + (yr ? ' (' + yr + ')' : '')) + '</div>' +
+                      '<div class="oled-ai-rec__reason">' + Suite.esc(entry.reason) + '</div>' +
+                    '</div>' +
+                    (rating ? '<div class="oled-ai-rec__score">★ ' + Suite.esc(rating) + '</div>' : '') +
+                  '</div>'
+                );
+                row.on('hover:enter', function () {
+                  Lampa.Modal.close();
+                  openMovieCard(entry);
+                });
+                box.append(row);
+              })(resolved[i]);
+            }
+          }
+          if (typeof Lampa.Modal.update === 'function') {
+            Lampa.Modal.update(box);
+          }
+        });
+      }, function (err) {
         if (closed) return;
         box.empty();
-        box.append('<div class="oled-ai-summary">' + Suite.esc(res.verdict || '') + '</div>');
-        if (res.oled_tip) {
-          box.append('<div class="oled-ai-tip"><strong>' + Suite.esc(Suite.t('ai_audio_tip')) + ':</strong> ' + Suite.esc(res.oled_tip) + '</div>');
-        }
-        if (resolved.length) {
-          box.append('<div class="oled-ai-section-title">' + Suite.esc(Suite.t('ai_similar_title')) + '</div>');
-          for (var i = 0; i < resolved.length; i++) {
-            (function (entry) {
-              var c = entry.card;
-              var t = c.title || c.name || '';
-              var yr = String(c.release_date || c.first_air_date || '').slice(0, 4);
-              var rating = c.vote_average ? Number(c.vote_average).toFixed(1) : '';
-              var poster = tmdbPoster(c);
-              var row = window.$(
-                '<div class="oled-ai-rec selector">' +
-                  (poster ? '<img class="oled-ai-rec__poster" src="' + Suite.esc(poster) + '" alt="">' : '') +
-                  '<div class="oled-ai-rec__body">' +
-                    '<div class="oled-ai-rec__title">' + Suite.esc(t + (yr ? ' (' + yr + ')' : '')) + '</div>' +
-                    '<div class="oled-ai-rec__reason">' + Suite.esc(entry.reason) + '</div>' +
-                  '</div>' +
-                  (rating ? '<div class="oled-ai-rec__score">★ ' + Suite.esc(rating) + '</div>' : '') +
-                '</div>'
-              );
-              row.on('hover:enter', function () {
-                Lampa.Modal.close();
-                openMovieCard(entry);
-              });
-              box.append(row);
-            })(resolved[i]);
-          }
-        }
+        box.append('<div class="oled-empty">' + Suite.esc(Suite.t('ai_err') + ': ' + err.message) + '</div>');
+        var retry = window.$('<div class="oled-pill-btn selector" style="display:inline-block;margin:0 auto">' + Suite.esc(Suite.t('ua_retry')) + '</div>');
+        retry.on('hover:enter', runRequest);
+        box.append(retry);
         if (typeof Lampa.Modal.update === 'function') {
           Lampa.Modal.update(box);
         }
       });
-    }, function (err) {
-      if (!closed) box.html('<div class="oled-empty">' + Suite.esc(Suite.t('ai_err') + ': ' + err.message) + '</div>');
-    });
+    }
+
+    runRequest();
   }
 
   function AiPicksComponent(object) {
@@ -1985,7 +2007,15 @@
         });
       }, function (err) {
         if (destroyed) return;
-        html.html('<div class="oled-empty">' + Suite.esc(Suite.t('ai_err') + ': ' + err.message) + '</div>');
+        html.empty();
+        html.append('<div class="oled-empty">' + Suite.esc(Suite.t('ai_err') + ': ' + err.message) + '</div>');
+        var retry = window.$('<div class="oled-pill-btn selector">' + Suite.esc(Suite.t('ua_retry')) + '</div>');
+        retry.on('hover:enter', loadPicks).on('hover:focus', function () {
+          lastFocus = retry[0];
+          scroll.update(retry, true);
+        });
+        html.append(retry);
+        lastFocus = retry[0];
         refreshController();
       });
     }
