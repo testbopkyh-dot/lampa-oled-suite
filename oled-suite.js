@@ -1,11 +1,11 @@
-/* Lampa OLED Suite v1.2.1 | Samsung TV / Tizen | Generated via npm run build */
+/* Lampa OLED Suite v1.3.0 | Samsung TV / Tizen | Generated via npm run build */
 
 (function () {
 
   'use strict';
 
   /* ========== 00_core.js ========== */
-  var VERSION = '1.2.1';
+  var VERSION = '1.3.0';
   var NS = 'oled_suite';
 
   var SCRIPT_ORIGIN = '';
@@ -34,6 +34,15 @@
       set_priority: 'Приоритет звука',
       set_priority_desc: 'Только для ранжирования. Звуковую дорожку выбирайте в плеере.',
       priorities: { ru: 'Русский', uk: 'Украинский', original: 'Оригинал', any: 'Любая совместимая' },
+      set_extra_torrents: 'Доп. торренты (Torrentio + Knaben)',
+      set_extra_torrents_desc: 'Добавлять быстрые раздачи с RuTracker, Rutor, TorrentGalaxy, 1337x и Knaben в общий список торрентов',
+      set_fav_studios: 'Любимые студии озвучки',
+      set_fav_studios_desc: 'Через запятую: мягко поднимает эти студии в торрентах (при совместимом звуке) и автовыбирает в UA Онлайн',
+      btn_top3_oled: '⚡ Топ-3 OLED',
+      top3_loading: 'Подбираем Топ-3 раздачи для OLED...',
+      top3_title: '⚡ Топ-3 для Samsung OLED',
+      top3_open_all: 'Открыть все торренты...',
+      top3_empty: 'Подходящих торрентов не найдено',
       set_ua_on: 'Источник «UA Онлайн» (прямой HLS)',
       set_ua_on_desc: 'Добавляет кнопку «UA Онлайн» в карточку фильма (Eneyida, UASerials, UASerial.tv) — прямой поток без проксирования видео',
       set_backend_url: 'URL бэкенда (Worker / Cloud Run)',
@@ -119,6 +128,15 @@
       set_priority: 'Пріоритет звуку',
       set_priority_desc: 'Лише для сортування. Доріжку вибирайте у плеєрі.',
       priorities: { ru: 'Російська', uk: 'Українська', original: 'Оригінал', any: 'Будь-яка сумісна' },
+      set_extra_torrents: 'Дод. торенти (Torrentio + Knaben)',
+      set_extra_torrents_desc: 'Додавати швидкі роздачі з RuTracker, Rutor, TorrentGalaxy, 1337x та Knaben у список торентів',
+      set_fav_studios: 'Улюблені студії озвучки',
+      set_fav_studios_desc: 'Через кому: підвищує ці студії в торентах (із сумісним звуком) та автовибирає в UA Онлайн',
+      btn_top3_oled: '⚡ Топ-3 OLED',
+      top3_loading: 'Підбираємо Топ-3 роздачі для OLED...',
+      top3_title: '⚡ Топ-3 для Samsung OLED',
+      top3_open_all: 'Відкрити всі торенти...',
+      top3_empty: 'Відповідних торентів не знайдено',
       set_ua_on: 'Джерело «UA Онлайн» (прямий HLS)',
       set_ua_on_desc: 'Додає кнопку «UA Онлайн» у картку фільму (Eneyida, UASerials, UASerial.tv) — прямий потік на ТБ',
       set_backend_url: 'URL бекенду (Worker / Cloud Run)',
@@ -243,6 +261,20 @@
     return String(Suite.getPref('oled_gemini_model', 'gemini-3.5-flash-lite') || 'gemini-3.5-flash-lite').trim();
   };
 
+  Suite.DEFAULT_STUDIOS = 'Дубляж, HDRezka, Jaskier, RHS, LostFilm, НеЗупиняйПродакшн, Цікава Ідея';
+
+  Suite.getFavoriteStudios = function () {
+    var raw = Suite.getPref('oled_fav_studios', Suite.DEFAULT_STUDIOS);
+    if (raw == null) raw = Suite.DEFAULT_STUDIOS;
+    var parts = String(raw).split(/[,;\n]+/);
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var s = parts[i].trim();
+      if (s.length >= 2) out.push(s);
+    }
+    return out;
+  };
+
   Suite.esc = function (str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -352,6 +384,8 @@
       '.oled-badge--best { background:linear-gradient(110deg,#ffe9a8,#d19b47); color:#16100a; }',
       '.oled-badge--hdr10p { background: rgba(255, 204, 0, 0.18); color: #ffd740; border: 1px solid rgba(255, 215, 64, 0.5); }',
       '.oled-badge--lang { background:#24374b; color:#fff; }',
+      '.oled-badge--studio { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }',
+      '.torrent-item.focus .oled-badge--studio { background: #0c2b44; color: #bae6fd; }',
       '.torrent-item.focus .oled-badge:not(.oled-badge--best) { background:#192331; }',
       '.oled-badge--danger { background: rgba(239, 68, 68, 0.22); color: #ff8a8a; border: 1px solid rgba(239, 68, 68, 0.55); }',
       '.oled-badge--warn { background: rgba(245, 158, 11, 0.22); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.55); }',
@@ -441,6 +475,34 @@
       field: {
         name: Suite.t('set_priority'),
         description: Suite.t('set_priority_desc')
+      }
+    });
+
+    Lampa.SettingsApi.addParam({
+      component: NS,
+      param: {
+        name: 'oled_extra_torrents',
+        type: 'trigger',
+        'default': true
+      },
+      field: {
+        name: Suite.t('set_extra_torrents'),
+        description: Suite.t('set_extra_torrents_desc')
+      }
+    });
+
+    Lampa.SettingsApi.addParam({
+      component: NS,
+      param: {
+        name: 'oled_fav_studios',
+        type: 'input',
+        values: '',
+        'default': Suite.DEFAULT_STUDIOS,
+        placeholder: 'Дубляж, HDRezka, Jaskier, RHS, LostFilm'
+      },
+      field: {
+        name: Suite.t('set_fav_studios'),
+        description: Suite.t('set_fav_studios_desc')
       }
     });
 
@@ -658,6 +720,48 @@
     };
   }
 
+  var STUDIO_ALIASES = {
+    rhs: ['rhs', 'red head sound', 'redheadsound'],
+    'дубляж': ['дубляж', 'дубльований', 'dub', 'ліцензія', 'лицензия'],
+    dub: ['dub', 'дубляж', 'дубльований'],
+    hdrezka: ['hdrezka', 'rezka'],
+    'цікава ідея': ['цікава ідея', 'tsikava ideya', 'цікава'],
+    'незупиняйпродакшн': ['незупиняйпродакшн', 'незупинні', 'nzp'],
+    'так треба': ['так треба', 'tak treba'],
+    lostfilm: ['lostfilm', 'лостфильм'],
+    jaskier: ['jaskier', 'ясскьер', 'яскьер']
+  };
+
+  function matchFavoriteStudio(el, streams, studios) {
+    if (!studios || !studios.length) return '';
+    var parts = [String(el.Title || el.title || '')];
+    if (el.info && Array.isArray(el.info.voices)) parts.push(el.info.voices.join(' '));
+    for (var s = 0; s < streams.length; s++) {
+      var st = streams[s];
+      if (st && st.codec_type === 'audio' && st.tags && st.tags.title) {
+        parts.push(String(st.tags.title));
+      }
+    }
+    var hay = parts.join(' ').toLowerCase();
+    for (var i = 0; i < studios.length; i++) {
+      var label = String(studios[i] || '').trim();
+      if (label.length < 2) continue;
+      var low = label.toLowerCase();
+      var variants = STUDIO_ALIASES[low] || [low];
+      for (var v = 0; v < variants.length; v++) {
+        var needle = variants[v];
+        if (!needle) continue;
+        if (needle.length <= 3) {
+          var re = new RegExp('(?:^|[^a-zа-яіїєґ0-9])' + needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[^a-zа-яіїєґ0-9])', 'i');
+          if (re.test(hay)) return label;
+        } else if (hay.indexOf(needle) !== -1) {
+          return label;
+        }
+      }
+    }
+    return '';
+  }
+
   function resolution(el, title, video) {
     var width = number(video.width);
     var height = number(video.height);
@@ -735,6 +839,18 @@
       }
     }
     var audio = audioInfo(streams, priority, language(options.originalLanguage || el.original_language));
+    var hintLangs = Array.isArray(el._oledLangs) ? el._oledLangs : [];
+    var hintHasRus = false;
+    var hintHasUkr = false;
+    var hintMatchesPriority = false;
+    if (!audio.tracks.length && hintLangs.length) {
+      for (var h = 0; h < hintLangs.length; h++) {
+        var hl = language(hintLangs[h]);
+        if (hl === 'ru') hintHasRus = true;
+        if (hl === 'uk') hintHasUkr = true;
+        if (priority === 'any' || hl === priority) hintMatchesPriority = true;
+      }
+    }
     var hdr = videoInfo(el, video, title);
     var res = resolution(el, title, video);
     var seeders = number(el.Seeders != null ? el.Seeders : el.seeders);
@@ -747,14 +863,16 @@
       number(video.height) > 1080 && number(video.height) <= 2160 && /^(hevc|vp9|av1)$/i.test(video.codec_name);
     var optimal = options.isSeries || (size >= 10 && size <= 42);
     var best = !!(video4k && hdrOk && audio.preferred && !cam && seeders >= 8 && optimal);
+    var matchedStudio = matchFavoriteStudio(el, streams, options.favoriteStudios);
 
     // Leave a full tier between a verified track and an unrelated compatible track.
-    var score = audio.preferred ? 2000 : audio.safe ? 1000 : audio.status === 'silent' ? -1000 : 0;
+    var score = audio.preferred ? 2000 : audio.safe ? 1000 : audio.status === 'silent' ? -1000 : (hintMatchesPriority ? 450 : 0);
     score += res === 2160 ? 400 : res === 1080 ? 220 : res === 720 ? 90 : 0;
     if (hdrOk) score += hdr.type === 'hdr10plus' ? 180 : 140;
     else if (!dvRisk && /^(hdr10plus|hdr10|hdr)$/.test(hdr.type)) score += hdr.type === 'hdr10plus' ? 95 : 75;
     if (dvRisk) score -= hdr.type === 'dv_only' ? 1700 : 1100;
     if (cam) score -= 2200;
+    if (matchedStudio && audio.status !== 'silent' && !dvRisk && !cam) score += 60;
     if (!options.isSeries && size) {
       if (heavy) score -= 35;
       else if (res === 2160 && optimal) score += 70;
@@ -772,8 +890,9 @@
     else if (!audio.safe) badges.push({ kind: 'muted', key: 'badge_unknown' });
     else if (!audio.preferred) badges.push({ kind: 'warn', key: 'badge_other' });
     if (hdr.type === 'hdr10plus' && hdr.confirmed) badges.push({ kind: 'hdr10p', key: 'badge_hdr10p' });
-    if (audio.hasRus) badges.push({ kind: 'lang', key: 'badge_rus' });
-    if (audio.hasUkr) badges.push({ kind: 'lang', key: 'badge_ukr' });
+    if (audio.hasRus || hintHasRus) badges.push({ kind: 'lang', key: 'badge_rus' });
+    if (audio.hasUkr || hintHasUkr) badges.push({ kind: 'lang', key: 'badge_ukr' });
+    if (matchedStudio && audio.status !== 'silent' && !dvRisk) badges.push({ kind: 'studio', text: '🎙 ' + matchedStudio });
     if (heavy) badges.push({ kind: 'muted', key: 'badge_heavy' });
     if (seeders < 3) badges.push({ kind: 'muted', key: 'badge_low_seeds' });
 
@@ -781,7 +900,8 @@
       score: Math.round(score * 100) / 100, resolution: res, hdrType: hdr.type,
       hdrConfirmed: hdr.confirmed, dvProfile: hdr.profile, videoConfirmed: video4k && hdrOk,
       tracks: audio.tracks, audioStatus: audio.status, preferredSafe: audio.preferred,
-      hasRus: audio.hasRus, hasUkr: audio.hasUkr, seeders: seeders, sizeGB: Math.round(size * 100) / 100,
+      hasRus: audio.hasRus || hintHasRus, hasUkr: audio.hasUkr || hintHasUkr, matchedStudio: matchedStudio,
+      seeders: seeders, sizeGB: Math.round(size * 100) / 100,
       isOledBest: best, isHeavy: heavy, dim: audio.status === 'silent' || dvRisk || cam || !seeders,
       badges: badges
     };
@@ -801,9 +921,199 @@
     return {
       isSeries: !!(movie.number_of_seasons || movie.original_name || movie.media_type === 'tv'),
       originalLanguage: movie.original_language,
-      priority: Suite.getPref('oled_audio_priority', 'ru')
+      priority: Suite.getPref('oled_audio_priority', 'ru'),
+      favoriteStudios: Suite.getFavoriteStudios()
     };
   }
+
+  function extraTorrentsEnabled() {
+    return torrentsEnabled() && Suite.getPref('oled_extra_torrents', true) !== false;
+  }
+
+  function extractInfoHash(el) {
+    if (!el) return '';
+    var direct = String(el.infoHash || el.Hash || '').trim().toLowerCase();
+    if (/^[a-f0-9]{40}$/.test(direct)) return direct;
+    var raw = String(el.MagnetUri || el.Link || el.magnet || '');
+    var m = raw.match(/btih:([a-f0-9]{40})/i);
+    return m ? m[1].toLowerCase() : '';
+  }
+
+  function parseSizeBytesText(str) {
+    var m = String(str || '').match(/([\d.,]+)\s*(tb|gb|mb)/i);
+    if (!m) return 0;
+    var n = parseFloat(m[1].replace(',', '.'));
+    if (!isFinite(n) || n <= 0) return 0;
+    var u = m[2].toLowerCase();
+    if (u === 'tb') return Math.round(n * 1099511627776);
+    if (u === 'gb') return Math.round(n * 1073741824);
+    return Math.round(n * 1048576);
+  }
+
+  function parseTorrentioStream(st) {
+    if (!st || !st.infoHash || !/^[a-f0-9]{40}$/i.test(st.infoHash)) return null;
+    var rawTitle = String(st.title || '');
+    var lines = rawTitle.split('\n');
+    var nameLine = (lines[0] || '').trim();
+    if (!nameLine) return null;
+
+    var seedM = rawTitle.match(/👤\s*(\d+)/);
+    var seeders = seedM ? parseInt(seedM[1], 10) : 0;
+    if (seeders < 2) return null;
+
+    var sizeM = rawTitle.match(/💾\s*([\d.,]+\s*(?:TB|GB|MB))/i);
+    var sizeBytes = sizeM ? parseSizeBytesText(sizeM[1]) : 0;
+
+    var trkM = rawTitle.match(/⚙️\s*([^\n/]+)/);
+    var tracker = trkM ? trkM[1].trim() : 'Torrentio';
+
+    var langs = [];
+    if (/🇷🇺|\brus\b|\bru\b|дубляж|лицензия/i.test(rawTitle) || /rutracker|rutor/i.test(tracker)) langs.push('ru');
+    if (/🇺🇦|\bukr\b|\bua\b|укр|toloka/i.test(rawTitle)) langs.push('uk');
+    if (/🇬🇧|🇺🇸|\beng\b|\boriginal\b/i.test(rawTitle)) langs.push('en');
+
+    var hash = String(st.infoHash).toLowerCase();
+    var magnet = 'magnet:?xt=urn:btih:' + hash + '&dn=' + encodeURIComponent(nameLine);
+    return {
+      Title: nameLine,
+      MagnetUri: magnet,
+      Size: sizeBytes,
+      Seeders: seeders,
+      Peers: seeders,
+      Tracker: tracker,
+      PublishDate: '',
+      infoHash: hash,
+      _oledLangs: langs,
+      _oledExtra: true
+    };
+  }
+
+  function resolveImdbId(movie, isSeries, done) {
+    if (movie && movie.imdb_id && /^tt\d+$/i.test(movie.imdb_id)) {
+      done(movie.imdb_id);
+      return;
+    }
+    if (!movie || !movie.id || !window.Lampa) {
+      done('');
+      return;
+    }
+    var tmdb = Lampa.TMDB;
+    if (tmdb && typeof tmdb.external_ids === 'function') {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (!settled) { settled = true; done(''); }
+      }, 2000);
+      tmdb.external_ids({ id: movie.id, type: isSeries ? 'tv' : 'movie' }, function (res) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        var id = res && res.imdb_id ? String(res.imdb_id) : '';
+        if (id) movie.imdb_id = id;
+        done(id);
+      }, function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        done('');
+      });
+      return;
+    }
+    done('');
+  }
+
+  function fetchExtraTorrents(movie, onDone) {
+    if (!extraTorrentsEnabled() || !movie || typeof XMLHttpRequest === 'undefined') {
+      onDone([]);
+      return;
+    }
+    var isSeries = !!(movie.number_of_seasons || movie.original_name || movie.media_type === 'tv');
+    var collected = [];
+    var pending = 0;
+    var finished = false;
+    var capTimer = setTimeout(function () {
+      if (finished) return;
+      finished = true;
+      onDone(collected);
+    }, 3400);
+
+    function finishOne() {
+      pending--;
+      if (pending <= 0 && !finished) {
+        finished = true;
+        clearTimeout(capTimer);
+        onDone(collected);
+      }
+    }
+
+    // 1. Torrentio (direct CORS from TV — RuTracker, Rutor, TorrentGalaxy, 1337x, RARBG, YTS)
+    pending++;
+    resolveImdbId(movie, isSeries, function (imdbId) {
+      if (!imdbId || finished) {
+        finishOne();
+        return;
+      }
+      var providers = isSeries
+        ? 'rutracker,rutor,torrentgalaxy,1337x,rarbg,eztv'
+        : 'rutracker,rutor,torrentgalaxy,1337x,rarbg,yts';
+      var tUrl = 'https://torrentio.strem.fun/providers=' + providers + '|sort=seeders/stream/' +
+        (isSeries ? ('series/' + encodeURIComponent(imdbId) + ':1:1.json') : ('movie/' + encodeURIComponent(imdbId) + '.json'));
+      Suite.requestJson(tUrl, { timeout: 3000 }, function (json) {
+        var streams = (json && Array.isArray(json.streams)) ? json.streams : [];
+        for (var i = 0; i < streams.length && i < 60; i++) {
+          var item = parseTorrentioStream(streams[i]);
+          if (item) collected.push(item);
+        }
+        finishOne();
+      }, function () {
+        finishOne();
+      });
+    });
+
+    // 2. Knaben via Cloudflare Worker (global 4K HDR10+ / Remux high-seed releases)
+    var backend = Suite.getBackendUrl();
+    var orig = String(movie.original_title || movie.original_name || movie.title || movie.name || '').trim();
+    var year = String(movie.release_date || movie.first_air_date || '').slice(0, 4);
+    if (backend && orig) {
+      pending++;
+      var kUrl = backend + '/api/torrents/knaben?orig=' + encodeURIComponent(orig) + '&year=' + encodeURIComponent(year);
+      Suite.requestJson(kUrl, { timeout: 3000 }, function (json) {
+        var items = (json && Array.isArray(json.results)) ? json.results : [];
+        for (var j = 0; j < items.length; j++) {
+          if (items[j] && items[j].Title && items[j].MagnetUri) {
+            items[j]._oledExtra = true;
+            collected.push(items[j]);
+          }
+        }
+        finishOne();
+      }, function () {
+        finishOne();
+      });
+    }
+  }
+
+  function mergeExtraTorrents(results, extras) {
+    if (!Array.isArray(results) || !Array.isArray(extras) || !extras.length) return;
+    var seenHashes = {};
+    for (var i = 0; i < results.length; i++) {
+      var h = extractInfoHash(results[i]);
+      if (h) seenHashes[h] = true;
+    }
+    var unique = [];
+    for (var j = 0; j < extras.length; j++) {
+      var ex = extras[j];
+      var eh = extractInfoHash(ex);
+      if (!eh || seenHashes[eh]) continue;
+      seenHashes[eh] = true;
+      unique.push(ex);
+    }
+    unique.sort(function (a, b) { return (Number(b.Seeders) || 0) - (Number(a.Seeders) || 0); });
+    for (var k = 0; k < unique.length && k < 45; k++) {
+      results.push(unique[k]);
+    }
+  }
+
+  Suite.parseTorrentioStream = parseTorrentioStream;
+  Suite.mergeExtraTorrents = mergeExtraTorrents;
 
   function lastNumber(value) {
     return parseInt(String(value || '').split('-').pop(), 10) || 0;
@@ -873,25 +1183,78 @@
     if (!Lampa.Parser || typeof Lampa.Parser.get !== 'function' ||
         !Lampa.Select || typeof Lampa.Select.show !== 'function' || !Lampa.Activity) return;
     var get = Lampa.Parser.get;
-    Lampa.Parser.get = function (params, complete) {
+    Lampa.Parser.get = function (params, complete, onerror) {
       var slide = params && params.activity;
-      if (params && params.component === 'torrents' && slide && typeof complete === 'function') {
-        arguments[1] = function (data) {
-          if (data && Array.isArray(data.Results)) {
-            data.Results.forEach(function (item) {
+      var movie = params && params.movie;
+      var wantsExtra = !!(params && (params.component === 'torrents' || params._oledTop3) &&
+        movie && extraTorrentsEnabled() && typeof XMLHttpRequest !== 'undefined');
+
+      if (params && (params.component === 'torrents' || params._oledTop3) && typeof complete === 'function') {
+        var extraReady = !wantsExtra;
+        var extraItems = [];
+        var nativeDone = false;
+        var nativeData = null;
+        var nativeFailed = false;
+        var nativeErrArgs = null;
+        var delivered = false;
+        var origComplete = complete;
+        var origError = onerror;
+
+        function finalize() {
+          if (delivered || !nativeDone || !extraReady) return;
+          delivered = true;
+          if (nativeFailed) {
+            if (extraItems.length) {
+              var fallbackData = { Results: [] };
+              mergeExtraTorrents(fallbackData.Results, extraItems);
+              if (slide && slide.component) attachSort(slide.component, fallbackData, movie);
+              origComplete.call(null, fallbackData);
+              if (slide && slide.component && smartEnabled() && Suite.getPref('oled_sort_active', false) === true &&
+                  slide.component._oledSort && !slide.component._oledSort.active()) {
+                slide.component._oledSort.select(false);
+              }
+              return;
+            }
+            if (typeof origError === 'function') origError.apply(null, nativeErrArgs || []);
+            return;
+          }
+          if (nativeData && Array.isArray(nativeData.Results)) {
+            nativeData.Results.forEach(function (item) {
               // Lampa renders ffprobe with Array.find/filter, not the ffprobe JSON wrapper.
               if (item && item.ffprobe && Array.isArray(item.ffprobe.streams)) item.ffprobe = item.ffprobe.streams;
             });
+            mergeExtraTorrents(nativeData.Results, extraItems);
           }
-          // The native callback will populate general, sort, then build the filters.
-          attachSort(slide.component, data, params.movie);
-          var res = complete.apply(this, arguments);
-          if (smartEnabled() && Suite.getPref('oled_sort_active', false) === true &&
-              slide.component && slide.component._oledSort && !slide.component._oledSort.active()) {
+          if (slide && slide.component) attachSort(slide.component, nativeData, movie);
+          var res = origComplete.call(null, nativeData);
+          if (slide && slide.component && smartEnabled() && Suite.getPref('oled_sort_active', false) === true &&
+              slide.component._oledSort && !slide.component._oledSort.active()) {
             slide.component._oledSort.select(false);
           }
           return res;
+        }
+
+        if (wantsExtra) {
+          fetchExtraTorrents(movie, function (items) {
+            extraItems = items || [];
+            extraReady = true;
+            finalize();
+          });
+        }
+
+        arguments[1] = function (data) {
+          nativeDone = true;
+          nativeData = data;
+          return finalize();
         };
+        if (typeof origError === 'function') {
+          arguments[2] = function () {
+            nativeDone = true;
+            nativeFailed = true;
+            nativeErrArgs = arguments;
+            finalize();
+          };
+        }
       }
       return get.apply(this, arguments);
     };
@@ -971,9 +1334,10 @@
     var active = Lampa.Activity && Lampa.Activity.active();
     var meta = Suite.analyzeTorrent(element, torrentOptions(active && active.movie));
     var html = '<div class="oled-badges">';
-    for (var i = 0; i < Math.min(meta.badges.length, 4); i++) {
+    for (var i = 0; i < Math.min(meta.badges.length, 5); i++) {
       var badge = meta.badges[i];
-      html += '<span class="oled-badge oled-badge--' + badge.kind + '">' + Suite.esc(Suite.t(badge.key)) + '</span>';
+      var labelText = badge.text || Suite.t(badge.key);
+      html += '<span class="oled-badge oled-badge--' + badge.kind + '">' + Suite.esc(labelText) + '</span>';
     }
     html += '</div><div class="oled-detail">' + Suite.esc(detailText(meta)) + '</div>';
     if (meta.dim) row.addClass('oled-item--dim');
@@ -1013,11 +1377,132 @@
     view.appendChild(tag);
   }
 
+  function openTop3Picker(movie) {
+    if (!window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function' || !Lampa.Select) return;
+    var enabledCtrl = (Lampa.Controller && Lampa.Controller.enabled && Lampa.Controller.enabled().name) || 'content';
+    var opts = torrentOptions(movie);
+    var search = String(movie.original_title || movie.original_name || movie.title || movie.name || '');
+
+    Suite.notify(Suite.t('top3_loading'));
+
+    Lampa.Parser.get({
+      search: search,
+      movie: movie,
+      page: 1,
+      _oledTop3: true
+    }, function (data) {
+      var list = (data && Array.isArray(data.Results)) ? data.Results : [];
+      if (!list.length) {
+        Suite.notify(Suite.t('top3_empty'));
+        return;
+      }
+
+      var scored = list.map(function (el, idx) {
+        var m = Suite.analyzeTorrent(el, opts);
+        return { el: el, meta: m, idx: idx };
+      });
+      scored.sort(function (a, b) {
+        return b.meta.score - a.meta.score || a.idx - b.idx;
+      });
+
+      var safe = scored.filter(function (x) { return !x.meta.dim; });
+      var pool = safe.length ? safe : scored;
+      var top = pool.slice(0, 3);
+
+      var items = [];
+      for (var i = 0; i < top.length; i++) {
+        var entry = top[i];
+        var m = entry.meta;
+        var resTag = m.resolution === 2160 ? '4K' : (m.resolution ? m.resolution + 'p' : '');
+        var hdrTag = m.hdrType === 'hdr10plus' ? 'HDR10+' : (/^(hdr|hybrid)/.test(m.hdrType) ? 'HDR' : '');
+        var sizeTag = m.sizeGB ? (m.sizeGB.toFixed(1) + ' ГБ') : '';
+        var studioTag = m.matchedStudio ? ('🎙 ' + m.matchedStudio) : '';
+        var headlineParts = ['#' + (i + 1)];
+        if (resTag) headlineParts.push(resTag + (hdrTag ? ' ' + hdrTag : ''));
+        if (sizeTag) headlineParts.push(sizeTag);
+        if (m.seeders) headlineParts.push('↑' + m.seeders);
+        if (studioTag) headlineParts.push(studioTag);
+
+        var trk = entry.el.Tracker ? (' · ' + entry.el.Tracker) : '';
+        var sub = detailText(m) + trk;
+        items.push({
+          title: Suite.esc(headlineParts.join(' · ')),
+          subtitle: Suite.esc(sub + ' — ' + String(entry.el.Title || '').slice(0, 72)),
+          torrent: entry.el
+        });
+      }
+
+      items.push({
+        title: Suite.esc(Suite.t('top3_open_all')),
+        openAll: true
+      });
+
+      Lampa.Select.show({
+        title: Suite.t('top3_title'),
+        items: items,
+        onSelect: function (chosen) {
+          if (chosen.openAll) {
+            Lampa.Activity.push({
+              url: '',
+              title: Lampa.Lang ? Lampa.Lang.translate('title_torrents') : 'Торренты',
+              component: 'torrents',
+              search: search,
+              movie: movie,
+              page: 1
+            });
+            return;
+          }
+          if (chosen.torrent && Lampa.Torrent && typeof Lampa.Torrent.start === 'function') {
+            chosen.torrent.poster = movie.img;
+            Lampa.Torrent.start(chosen.torrent, movie);
+          }
+        },
+        onBack: function () {
+          if (Lampa.Controller) Lampa.Controller.toggle(enabledCtrl);
+        }
+      });
+    }, function () {
+      Suite.notify(Suite.t('top3_empty'));
+    });
+  }
+
+  function injectTop3Button(e) {
+    if (!torrentsEnabled()) return;
+    if (!e || e.type !== 'complite' || !e.data || !e.data.movie) return;
+
+    var render = e.object && e.object.activity && typeof e.object.activity.render === 'function'
+      ? e.object.activity.render()
+      : null;
+    if (!render) return;
+
+    var buttons = render.find('.full-start-new__buttons');
+    if (!buttons || !buttons.length) buttons = render.find('.full-start__buttons');
+    if (!buttons || !buttons.length) return;
+    if (buttons.find('.view--oled_top3').length) return;
+
+    var movie = e.data.movie;
+    var btn = window.$(
+      '<div class="full-start__button selector view--oled_top3">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>' +
+        '</svg>' +
+        '<span>' + Suite.esc(Suite.t('btn_top3_oled')) + '</span>' +
+      '</div>'
+    );
+
+    btn.on('hover:enter', function () {
+      openTop3Picker(movie);
+    });
+
+    buttons.append(btn);
+  }
+
   Suite.initTorrents = function () {
     if (Lampa.Listener && Lampa.Listener.follow) {
       Lampa.Listener.follow('torrent', function (e) {
         if (e && e.type === 'render') renderTorrent(e.element, e.item);
       });
+      Lampa.Listener.follow('full', injectTop3Button);
     }
     if (typeof document !== 'undefined' && document.addEventListener) {
       document.addEventListener('visible', renderPoster, true);
@@ -1027,9 +1512,48 @@
   };
 
   /* ========== 20_ua_online.js ========== */
-  /* Module 1: UA Direct Online (Eneyida, UASerials, UASerial.tv -> Direct HLS for Tizen AVPlay) */
+  /* Module 1: UA Direct Online (Eneyida, UASerials, UASerial.tv, Kinotron/Ashdi -> Direct HLS for Tizen AVPlay) */
 
   var UA_COMPONENT = 'oled_ua_online';
+  var UA_VOICE_STORE_KEY = 'oled_ua_voice_map';
+
+  function getSavedVoice(movie) {
+    if (!movie || !movie.id) return '';
+    var map = Suite.getPref(UA_VOICE_STORE_KEY, {});
+    if (!map || typeof map !== 'object') return '';
+    return String(map[String(movie.id)] || '');
+  }
+
+  function saveVoiceChoice(movie, voiceTitle) {
+    if (!movie || !movie.id || !voiceTitle) return;
+    var map = Suite.getPref(UA_VOICE_STORE_KEY, {});
+    if (!map || typeof map !== 'object' || Array.isArray(map)) map = {};
+    var copy = {};
+    var keys = Object.keys(map);
+    var start = keys.length >= 100 ? keys.length - 99 : 0;
+    for (var i = start; i < keys.length; i++) copy[keys[i]] = map[keys[i]];
+    copy[String(movie.id)] = String(voiceTitle);
+    Suite.setPref(UA_VOICE_STORE_KEY, copy);
+  }
+
+  function pickPreferredVoiceIndex(voices, movie) {
+    if (!voices || !voices.length) return 0;
+    var saved = getSavedVoice(movie).toLowerCase();
+    var i;
+    if (saved) {
+      for (i = 0; i < voices.length; i++) {
+        if (String(voices[i].title || '').toLowerCase() === saved) return i;
+      }
+    }
+    var studios = Suite.getFavoriteStudios();
+    for (var s = 0; s < studios.length; s++) {
+      var needle = studios[s].toLowerCase();
+      for (i = 0; i < voices.length; i++) {
+        if (String(voices[i].title || '').toLowerCase().indexOf(needle) !== -1) return i;
+      }
+    }
+    return 0;
+  }
 
   function getMovieQuery(movie) {
     var title = String((movie && (movie.title || movie.name)) || '').trim();
@@ -1316,6 +1840,9 @@
             items: vItems,
             onSelect: function (a) {
               state.selectedVoiceIdx = a.index;
+              if (data.voices[a.index] && data.voices[a.index].title) {
+                saveVoiceChoice(movie, data.voices[a.index].title);
+              }
               renderStreams(true);
             },
             onBack: function () {
@@ -1369,13 +1896,16 @@
           var rowTitle = query.type === 'movie' ? Suite.t('ua_play_movie') + (episodes.length > 1 ? ' · ' + (ep.title || epIdx + 1) : '') :
             (ep.episode ? 'S' + state.selectedSeason + 'E' + ep.episode + ' · ' : '') + (ep.title || query.title);
           var rowMeta = (voice.title || Suite.t('ua_variant')) + (data.sourceName ? ' · ' + data.sourceName : '') + subNote;
+          var hlsBadge = /\.m3u8(?:[?#]|$)/i.test(ep.url)
+            ? '<div class="oled-ep-item__badge">HLS' + (voice.quality ? ' ' + Suite.esc(voice.quality) : '') + '</div>'
+            : '';
           var row = window.$(
             '<div class="oled-ep-item selector">' +
               '<div>' +
                 '<div class="oled-ep-item__title">' + Suite.esc(rowTitle) + '</div>' +
                 '<div class="oled-ep-item__meta">' + Suite.esc(rowMeta) + '</div>' +
               '</div>' +
-              (/\.m3u8(?:[?#]|$)/i.test(ep.url) ? '<div class="oled-ep-item__badge">HLS</div>' : '') +
+              hlsBadge +
             '</div>'
           );
           row.on('hover:enter', function () {
@@ -1415,7 +1945,7 @@
 
       load(url, function (data) {
         state.streams = data;
-        state.selectedVoiceIdx = 0;
+        state.selectedVoiceIdx = pickPreferredVoiceIndex(data && data.voices, movie);
         renderStreams();
       }, loadSelectedMatchStreams);
     }
