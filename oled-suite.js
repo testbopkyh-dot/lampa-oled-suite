@@ -240,7 +240,7 @@
   };
 
   Suite.getGeminiModel = function () {
-    return String(Suite.getPref('oled_gemini_model', 'gemini-3.8-flash') || 'gemini-3.8-flash').trim();
+    return String(Suite.getPref('oled_gemini_model', 'gemini-3.5-flash-lite') || 'gemini-3.5-flash-lite').trim();
   };
 
   Suite.esc = function (str) {
@@ -506,11 +506,11 @@
         name: 'oled_gemini_model',
         type: 'select',
         values: {
-          'gemini-3.8-flash': 'Gemini 3.8 Flash (Рекомендуется)',
-          'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite (Очень быстро)',
+          'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite (Рекомендуется, быстро)',
+          'gemini-3.8-flash': 'Gemini 3.8 Flash',
           'gemini-3.6-flash': 'Gemini 3.6 Flash'
         },
-        'default': 'gemini-3.8-flash'
+        'default': 'gemini-3.5-flash-lite'
       },
       field: {
         name: Suite.t('set_gemini_model'),
