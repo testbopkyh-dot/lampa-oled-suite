@@ -1,11 +1,11 @@
-/* Lampa OLED Suite v1.4.1 | Samsung TV / Tizen | Generated via npm run build */
+/* Lampa OLED Suite v1.4.2 | Samsung TV / Tizen | Generated via npm run build */
 
 (function () {
 
   'use strict';
 
   /* ========== 00_core.js ========== */
-  var VERSION = '1.4.1';
+  var VERSION = '1.4.2';
   var NS = 'oled_suite';
 
   var SCRIPT_ORIGIN = '';
@@ -57,6 +57,7 @@
       radar_4k_hdr: '✓ Доступен в 4K HDR',
       radar_4k: '✓ Доступен в 4K',
       radar_1080: '✓ Доступен в 1080p',
+      radar_hd: '✓ Доступен в HD',
       radar_cam: '⚠️ Пока экранка (TS/CAM)',
       radar_none: '⏳ Цифрового релиза ещё нет',
       dimmer_hint: 'OLED защита · нажмите любую кнопку',
@@ -169,6 +170,7 @@
       radar_4k_hdr: '✓ Доступний у 4K HDR',
       radar_4k: '✓ Доступний у 4K',
       radar_1080: '✓ Доступний у 1080p',
+      radar_hd: '✓ Доступний у HD',
       radar_cam: '⚠️ Поки екранка (TS/CAM)',
       radar_none: '⏳ Цифрового релізу ще немає',
       dimmer_hint: 'OLED захист · натисніть будь-яку кнопку',
@@ -1108,8 +1110,10 @@
     else if (!audio.safe) badges.push({ kind: 'muted', key: 'badge_unknown' });
     else if (!audio.preferred) badges.push({ kind: 'warn', key: 'badge_other' });
     if (hdr.type === 'hdr10plus' && hdr.confirmed) badges.push({ kind: 'hdr10p', key: 'badge_hdr10p' });
-    if (audio.hasRus || hintHasRus) badges.push({ kind: 'lang', key: 'badge_rus' });
-    if (audio.hasUkr || hintHasUkr) badges.push({ kind: 'lang', key: 'badge_ukr' });
+    if (audio.hasRus) badges.push({ kind: 'lang', key: 'badge_rus' });
+    else if (hintHasRus) badges.push({ kind: 'muted', text: 'RU ?' });
+    if (audio.hasUkr) badges.push({ kind: 'lang', key: 'badge_ukr' });
+    else if (hintHasUkr) badges.push({ kind: 'muted', text: 'UA ?' });
     if (matchedStudio && audio.status !== 'silent' && !dvRisk) badges.push({ kind: 'studio', text: '🎙 ' + matchedStudio });
     if (neededMbps) badges.push({ kind: 'muted', text: '⚡ ~' + neededMbps + ' Мбит/с' });
     if (heavy) badges.push({ kind: 'muted', key: 'badge_heavy' });
@@ -1159,19 +1163,19 @@
 
   function fetchTorrentioForMovie(movie, isSeries, onDone) {
     if (!movie || typeof XMLHttpRequest === 'undefined') {
-      onDone([]);
+      onDone([], 'error');
       return;
     }
     var latestSeason = isSeries ? getLatestSeason(movie) : 0;
     resolveImdbId(movie, isSeries, function (imdbId) {
       if (!imdbId) {
-        onDone([]);
+        onDone([], 'error');
         return;
       }
       var cacheKey = imdbId + ':' + (isSeries ? latestSeason : 'm');
       var cached = TORRENTIO_CACHE[cacheKey];
       if (cached && (Date.now() - cached.ts) < 600000) {
-        onDone(cached.items.slice());
+        onDone(cached.items.slice(), 'ok');
         return;
       }
 
@@ -1190,8 +1194,10 @@
 
       var collected = [];
       var remaining = urls.length;
+      var okCount = 0;
       for (var u = 0; u < urls.length; u++) {
         Suite.requestJson(urls[u], { timeout: 3000 }, function (json) {
+          okCount++;
           var streams = (json && Array.isArray(json.streams)) ? json.streams : [];
           for (var i = 0; i < streams.length && i < 60; i++) {
             var item = parseTorrentioStream(streams[i]);
@@ -1199,14 +1205,14 @@
           }
           remaining--;
           if (remaining <= 0) {
-            TORRENTIO_CACHE[cacheKey] = { ts: Date.now(), items: collected };
-            onDone(collected.slice());
+            if (okCount > 0) TORRENTIO_CACHE[cacheKey] = { ts: Date.now(), items: collected };
+            onDone(collected.slice(), okCount > 0 ? 'ok' : 'error');
           }
         }, function () {
           remaining--;
           if (remaining <= 0) {
-            if (collected.length) TORRENTIO_CACHE[cacheKey] = { ts: Date.now(), items: collected };
-            onDone(collected.slice());
+            if (okCount > 0) TORRENTIO_CACHE[cacheKey] = { ts: Date.now(), items: collected };
+            onDone(collected.slice(), okCount > 0 ? 'ok' : 'error');
           }
         });
       }
@@ -1220,6 +1226,7 @@
     var has4kHdr = false;
     var has4k = false;
     var has1080 = false;
+    var hasHd = false;
     var hasCam = false;
     var CAM_RE = /\b(camrip|cam|ts|telesync|hdcam|hdts|telecine|screener|workprint)\b/i;
 
@@ -1233,14 +1240,17 @@
       if (/\b(2160p?|4k|uhd)\b/i.test(t)) {
         has4k = true;
         if (/\b(hdr10\+?|hdr|dv|dovi|dolby[\s._-]*vision|hlg)\b/i.test(t)) has4kHdr = true;
-      } else if (/\b(1080p?|fhd|bdrip|remux|web-?dl|bluray)\b/i.test(t)) {
+      } else if (/\b(1080p?|fhd|full\s*hd)\b/i.test(t)) {
         has1080 = true;
+      } else if (/\b(720p?|bdrip|remux|web-?dl|bluray|hdtv)\b/i.test(t)) {
+        hasHd = true;
       }
     }
 
     if (has4kHdr) return { tier: '4k_hdr', css: '4k', key: 'radar_4k_hdr' };
     if (has4k) return { tier: '4k', css: '4k', key: 'radar_4k' };
     if (has1080) return { tier: '1080', css: 'hd', key: 'radar_1080' };
+    if (hasHd) return { tier: 'hd', css: 'hd', key: 'radar_hd' };
     if (hasCam) return { tier: 'cam', css: 'cam', key: 'radar_cam' };
     return { tier: 'none', css: 'none', key: 'radar_none' };
   }
@@ -1289,8 +1299,8 @@
     var tracker = trkM ? trkM[1].trim() : 'Torrentio';
 
     var langs = [];
-    if (/🇷🇺|\brus\b|\bru\b|дубляж|лицензия/i.test(rawTitle) || /rutracker|rutor/i.test(tracker)) langs.push('ru');
-    if (/🇺🇦|\bukr\b|\bua\b|укр|toloka/i.test(rawTitle)) langs.push('uk');
+    if (/🇷🇺|\brus\b|дубляж|лицензия|\b(?:mvo|dvo|avo)\b/i.test(rawTitle)) langs.push('ru');
+    if (/🇺🇦|\bukr\b|\bua\b|укр|україн|toloka|hurtom/i.test(rawTitle)) langs.push('uk');
     if (/🇬🇧|🇺🇸|\beng\b|\boriginal\b/i.test(rawTitle)) langs.push('en');
 
     var hash = String(st.infoHash).toLowerCase();
@@ -1318,28 +1328,42 @@
       done('');
       return;
     }
-    var tmdb = Lampa.TMDB;
-    if (tmdb && typeof tmdb.external_ids === 'function') {
-      var settled = false;
-      var timer = setTimeout(function () {
-        if (!settled) { settled = true; done(''); }
-      }, 2000);
-      tmdb.external_ids({ id: movie.id, type: isSeries ? 'tv' : 'movie' }, function (res) {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        var id = res && res.imdb_id ? String(res.imdb_id) : '';
-        if (id) movie.imdb_id = id;
-        done(id);
-      }, function () {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        done('');
-      });
+    var srcTmdb = Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb;
+    var tmdb = (srcTmdb && (typeof srcTmdb.external_ids === 'function' || typeof srcTmdb.get === 'function'))
+      ? srcTmdb
+      : Lampa.TMDB;
+    if (!tmdb) {
+      done('');
       return;
     }
-    done('');
+
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (!settled) { settled = true; done(''); }
+    }, 2000);
+    function finish(res) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      var id = res && res.imdb_id ? String(res.imdb_id) : '';
+      if (id) movie.imdb_id = id;
+      done(id);
+    }
+    function fail() {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      done('');
+    }
+
+    var type = isSeries ? 'tv' : 'movie';
+    if (typeof tmdb.external_ids === 'function') {
+      tmdb.external_ids({ id: movie.id, type: type }, finish, fail);
+    } else if (typeof tmdb.get === 'function') {
+      tmdb.get(type + '/' + movie.id + '/external_ids', {}, finish, fail);
+    } else {
+      fail();
+    }
   }
 
   function fetchExtraTorrents(movie, onDone) {
@@ -1348,8 +1372,14 @@
       return;
     }
     var isSeries = !!(movie.number_of_seasons || movie.original_name || movie.media_type === 'tv');
+    var backend = Suite.getBackendUrl();
+    var orig = String(movie.original_title || movie.original_name || movie.title || movie.name || '').trim();
+    var year = String(movie.release_date || movie.first_air_date || '').slice(0, 4);
+    var wantsKnaben = Boolean(backend && orig);
+
+    // Pre-calculate pending count before starting either request so synchronous cache hits never drop Knaben
     var collected = [];
-    var pending = 0;
+    var pending = 1 + (wantsKnaben ? 1 : 0);
     var finished = false;
     var capTimer = setTimeout(function () {
       if (finished) return;
@@ -1367,18 +1397,13 @@
     }
 
     // 1. Torrentio (direct CORS from TV — S1 + latest season for series, cached for instant reuse)
-    pending++;
     fetchTorrentioForMovie(movie, isSeries, function (items) {
       for (var i = 0; i < items.length; i++) collected.push(items[i]);
       finishOne();
     });
 
     // 2. Knaben via Cloudflare Worker (global 4K HDR10+ / Remux high-seed releases)
-    var backend = Suite.getBackendUrl();
-    var orig = String(movie.original_title || movie.original_name || movie.title || movie.name || '').trim();
-    var year = String(movie.release_date || movie.first_air_date || '').slice(0, 4);
-    if (backend && orig) {
-      pending++;
+    if (wantsKnaben) {
       var kUrl = backend + '/api/torrents/knaben?orig=' + encodeURIComponent(orig) + '&year=' + encodeURIComponent(year);
       Suite.requestJson(kUrl, { timeout: 3000, headers: Suite.backendHeaders() }, function (json) {
         var items = (json && Array.isArray(json.results)) ? json.results : [];
@@ -1395,6 +1420,34 @@
     }
   }
 
+  function formatBytesSize(bytes) {
+    var b = Number(bytes) || 0;
+    if (!b) return '';
+    if (window.Lampa && Lampa.Utils && typeof Lampa.Utils.bytesToSize === 'function') {
+      return Lampa.Utils.bytesToSize(b);
+    }
+    if (b >= 1073741824) return (b / 1073741824).toFixed(2) + ' ГБ';
+    if (b >= 1048576) return Math.round(b / 1048576) + ' МБ';
+    return b + ' Б';
+  }
+
+  function hydrateExtraItem(ex) {
+    if (!ex) return ex;
+    var title = String(ex.Title || '');
+    var U = window.Lampa && Lampa.Utils;
+    if (!ex.PublishDate) ex.PublishDate = '';
+    ex.PublisTime = (U && typeof U.strToTime === 'function' && ex.PublishDate) ? U.strToTime(ex.PublishDate) : 0;
+    if (!ex.hash) ex.hash = (U && typeof U.hash === 'function') ? U.hash(title) : title;
+    var viewedList = (window.Lampa && Lampa.Storage && typeof Lampa.Storage.cache === 'function')
+      ? Lampa.Storage.cache('torrents_view', 5000, [])
+      : [];
+    ex.viewed = Array.isArray(viewedList) && viewedList.indexOf(ex.hash) !== -1;
+    if (!ex.size) ex.size = formatBytesSize(ex.Size);
+    ex.checked_at = Date.now();
+    if (typeof ex.source_rank !== 'number') ex.source_rank = 1;
+    return ex;
+  }
+
   function mergeExtraTorrents(results, extras) {
     if (!Array.isArray(results) || !Array.isArray(extras) || !extras.length) return;
     var seenHashes = {};
@@ -1408,7 +1461,7 @@
       var eh = extractInfoHash(ex);
       if (!eh || seenHashes[eh]) continue;
       seenHashes[eh] = true;
-      unique.push(ex);
+      unique.push(hydrateExtraItem(ex));
     }
     unique.sort(function (a, b) { return (Number(b.Seeders) || 0) - (Number(a.Seeders) || 0); });
     for (var k = 0; k < unique.length && k < 45; k++) {
@@ -1418,6 +1471,9 @@
 
   Suite.parseTorrentioStream = parseTorrentioStream;
   Suite.mergeExtraTorrents = mergeExtraTorrents;
+  Suite.resolveImdbId = resolveImdbId;
+  Suite.fetchTorrentioForMovie = fetchTorrentioForMovie;
+  Suite.fetchExtraTorrents = fetchExtraTorrents;
 
   function lastNumber(value) {
     return parseInt(String(value || '').split('-').pop(), 10) || 0;
@@ -1819,10 +1875,10 @@
     var movie = e.data.movie;
     var isSeries = !!(movie.number_of_seasons || movie.original_name || movie.media_type === 'tv');
 
-    fetchTorrentioForMovie(movie, isSeries, function (items) {
-      if (!render || render.find('.oled-radar').length) return;
+    fetchTorrentioForMovie(movie, isSeries, function (items, status) {
+      if (status !== 'ok' || !render || render.find('.oled-radar').length) return;
       var radar = classifyReleaseRadar(items);
-      // Only show "none yet" for movies/shows released recently or upcoming; skip noise if lookup failed on classics
+      // Only show "none yet" when Torrentio responded cleanly AND release is recent/upcoming
       if (radar.tier === 'none') {
         var yr = parseInt(String(movie.release_date || movie.first_air_date || '').slice(0, 4), 10);
         if (isFinite(yr) && yr < (new Date().getFullYear() - 1)) return;
