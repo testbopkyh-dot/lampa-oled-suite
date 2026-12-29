@@ -1,11 +1,11 @@
-/* Lampa OLED Suite v1.4.0 | Samsung TV / Tizen | Generated via npm run build */
+/* Lampa OLED Suite v1.4.1 | Samsung TV / Tizen | Generated via npm run build */
 
 (function () {
 
   'use strict';
 
   /* ========== 00_core.js ========== */
-  var VERSION = '1.4.0';
+  var VERSION = '1.4.1';
   var NS = 'oled_suite';
 
   var SCRIPT_ORIGIN = '';
@@ -947,25 +947,35 @@
   }
 
   function estimateBitrateMbps(el, streams, sizeGB, options) {
+    var best = number(el.bitrate);
     var probe = el.ffprobe;
     if (probe && !Array.isArray(probe) && probe.format && number(probe.format.bit_rate)) {
-      return number(probe.format.bit_rate) / 1000000;
+      var fmtMbps = number(probe.format.bit_rate) / 1000000;
+      if (fmtMbps > best) best = fmtMbps;
     }
     var sumBps = 0;
+    var hasVideoBps = false;
     for (var i = 0; i < streams.length; i++) {
       var st = streams[i];
       if (!st) continue;
       var br = number(st.bit_rate) || number(st.tags && (st.tags.BPS || st.tags['BPS-eng']));
-      if (br > 0) sumBps += br;
+      if (br > 0) {
+        sumBps += br;
+        if (st.codec_type === 'video') hasVideoBps = true;
+      }
     }
-    if (sumBps > 500000) return sumBps / 1000000;
+    if (hasVideoBps && sumBps > 500000) {
+      var streamMbps = sumBps / 1000000;
+      if (streamMbps > best) best = streamMbps;
+    }
     if (!options.isSeries && sizeGB > 0) {
       var mins = number(options.runtimeMinutes) || (sizeGB >= 55 ? 120 : 0);
       if (mins >= 30 && mins <= 360) {
-        return (sizeGB * 8192) / (mins * 60);
+        var sizeMbps = (sizeGB * 8192) / (mins * 60);
+        if (sizeMbps > best) best = sizeMbps;
       }
     }
-    return 0;
+    return best;
   }
 
   function resolution(el, title, video) {
