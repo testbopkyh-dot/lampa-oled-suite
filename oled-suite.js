@@ -1,11 +1,11 @@
-/* Lampa OLED Suite v1.3.0 | Samsung TV / Tizen | Generated via npm run build */
+/* Lampa OLED Suite v1.4.0 | Samsung TV / Tizen | Generated via npm run build */
 
 (function () {
 
   'use strict';
 
   /* ========== 00_core.js ========== */
-  var VERSION = '1.3.0';
+  var VERSION = '1.4.0';
   var NS = 'oled_suite';
 
   var SCRIPT_ORIGIN = '';
@@ -47,6 +47,24 @@
       set_ua_on_desc: 'Добавляет кнопку «UA Онлайн» в карточку фильма (Eneyida, UASerials, UASerial.tv) — прямой поток без проксирования видео',
       set_backend_url: 'URL бэкенда (Worker / Cloud Run)',
       set_backend_url_desc: 'Адрес вашего Cloudflare Worker или Google Cloud Run (например https://lampa-oled.your-name.workers.dev)',
+      set_access_token: 'Токен доступа (ACCESS_TOKEN)',
+      set_access_token_desc: 'Защищает ваш Cloudflare Worker от посторонних запросов (передаётся в заголовке X-OLED-Token)',
+      set_dimmer: 'OLED-затемнение на паузе',
+      set_dimmer_desc: 'Защита матрицы от выгорания: мягко затемняет экран на паузе, снимается любой кнопкой пульта',
+      dimmer_options: { '0': 'Выкл', '2': 'Через 2 мин', '3': 'Через 3 мин', '5': 'Через 5 мин', '10': 'Через 10 мин' },
+      set_release_radar: 'Релиз-радар качества на карточке',
+      set_release_radar_desc: 'Показывает на карточке фильма, вышел ли он в 4K HDR / 1080p или пока только экранка (TS/CAM)',
+      radar_4k_hdr: '✓ Доступен в 4K HDR',
+      radar_4k: '✓ Доступен в 4K',
+      radar_1080: '✓ Доступен в 1080p',
+      radar_cam: '⚠️ Пока экранка (TS/CAM)',
+      radar_none: '⏳ Цифрового релиза ещё нет',
+      dimmer_hint: 'OLED защита · нажмите любую кнопку',
+      diag_title: '🩺 Диагностика OLED Suite',
+      diag_running: 'Проверяем Worker, Gemini, Torrentio, Knaben и UA-источники...',
+      diag_auth_fail: 'Неверный токен доступа (401)',
+      diag_ok: 'OK',
+      diag_fail: 'Ошибка',
       set_ai_on: 'Gemini AI Кино-консьерж',
       set_ai_on_desc: 'Добавляет «AI Совет» в карточку фильма и «AI Подбор» в боковое меню',
       set_gemini_key: 'Gemini API Key (опционально)',
@@ -141,6 +159,24 @@
       set_ua_on_desc: 'Додає кнопку «UA Онлайн» у картку фільму (Eneyida, UASerials, UASerial.tv) — прямий потік на ТБ',
       set_backend_url: 'URL бекенду (Worker / Cloud Run)',
       set_backend_url_desc: 'Адреса вашого Cloudflare Worker або Google Cloud Run',
+      set_access_token: 'Токен доступу (ACCESS_TOKEN)',
+      set_access_token_desc: 'Захищає ваш Cloudflare Worker від сторонніх запитів (заголовок X-OLED-Token)',
+      set_dimmer: 'OLED-затемнення на паузі',
+      set_dimmer_desc: 'Захист матриці від вигорання: затемнює екран на паузі, знімається будь-якою кнопкою пульта',
+      dimmer_options: { '0': 'Вимк', '2': 'Через 2 хв', '3': 'Через 3 хв', '5': 'Через 5 хв', '10': 'Через 10 хв' },
+      set_release_radar: 'Реліз-радар якості на картці',
+      set_release_radar_desc: 'Показує на картці фільму, чи вийшов він у 4K HDR / 1080p, чи поки лише екранка (TS/CAM)',
+      radar_4k_hdr: '✓ Доступний у 4K HDR',
+      radar_4k: '✓ Доступний у 4K',
+      radar_1080: '✓ Доступний у 1080p',
+      radar_cam: '⚠️ Поки екранка (TS/CAM)',
+      radar_none: '⏳ Цифрового релізу ще немає',
+      dimmer_hint: 'OLED захист · натисніть будь-яку кнопку',
+      diag_title: '🩺 Діагностика OLED Suite',
+      diag_running: 'Перевіряємо Worker, Gemini, Torrentio, Knaben та UA-джерела...',
+      diag_auth_fail: 'Невірний токен доступу (401)',
+      diag_ok: 'OK',
+      diag_fail: 'Помилка',
       set_ai_on: 'Gemini AI Кіно-консьєрж',
       set_ai_on_desc: 'Додає «AI Порада» у картку фільму та «AI Підбір» у бокове меню',
       set_gemini_key: 'Gemini API Key (опціонально)',
@@ -251,6 +287,22 @@
     if (!raw) return '';
     if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
     return raw.replace(/\/+$/, '');
+  };
+
+  Suite.getAccessToken = function () {
+    return String(Suite.getPref('oled_access_token', '') || '').trim();
+  };
+
+  Suite.backendHeaders = function (extra) {
+    var out = {};
+    if (extra) {
+      for (var k in extra) {
+        if (Object.prototype.hasOwnProperty.call(extra, k)) out[k] = extra[k];
+      }
+    }
+    var tok = Suite.getAccessToken();
+    if (tok) out['X-OLED-Token'] = tok;
+    return out;
   };
 
   Suite.getGeminiKey = function () {
@@ -416,6 +468,20 @@
       '.oled-ai-rec__reason { font-size: 0.94em; opacity: 0.82; margin-top: 0.2em; }',
       '.oled-ai-rec__score { font-size: 0.95em; font-weight: 700; padding: 0.2em 0.55em; border-radius: 0.35em; background: rgba(255, 215, 64, 0.18); color: #ffd740; flex-shrink: 0; }',
       '.oled-ai-rec.focus .oled-ai-rec__score { background: #000; color: #ffd740; }',
+      '.oled-radar { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.28em 0.72em; margin: 0.55em 0 0.15em 0; border-radius: 0.4em; font-size: 0.96em; font-weight: 700; letter-spacing: 0.01em; pointer-events: none; }',
+      '.oled-radar--4k { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.48); }',
+      '.oled-radar--hd { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }',
+      '.oled-radar--cam { background: rgba(245, 158, 11, 0.22); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.55); }',
+      '.oled-radar--none { background: rgba(255, 255, 255, 0.09); color: rgba(255, 255, 255, 0.75); border: 1px solid rgba(255, 255, 255, 0.2); }',
+      '.oled-dimmer { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000000; opacity: 0; visibility: hidden; transition: opacity 0.6s ease, visibility 0.6s ease; pointer-events: none; z-index: 99999; }',
+      '.oled-dimmer.oled-dimmer--on { opacity: 0.94; visibility: visible; }',
+      '.oled-dimmer__hint { position: absolute; left: 6%; bottom: 7%; color: rgba(255, 255, 255, 0.24); font-size: 1.05em; font-weight: 600; letter-spacing: 0.03em; }',
+      '.oled-diag-row { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; padding: 0.62em 0.9em; margin-bottom: 0.45em; border-radius: 0.45em; background: rgba(255,255,255,0.06); font-size: 1.04em; }',
+      '.oled-diag-row__name { font-weight: 700; }',
+      '.oled-diag-row__meta { opacity: 0.78; font-size: 0.92em; margin-left: 0.5em; }',
+      '.oled-diag-pill { padding: 0.16em 0.55em; border-radius: 0.32em; font-weight: 700; font-size: 0.9em; white-space: nowrap; }',
+      '.oled-diag-pill--ok { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }',
+      '.oled-diag-pill--fail { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }',
       '.oled-empty { padding: 2em 1em; text-align: center; opacity: 0.75; font-size: 1.15em; }'
     ].join('\n');
 
@@ -509,6 +575,33 @@
     Lampa.SettingsApi.addParam({
       component: NS,
       param: {
+        name: 'oled_release_radar',
+        type: 'trigger',
+        'default': true
+      },
+      field: {
+        name: Suite.t('set_release_radar'),
+        description: Suite.t('set_release_radar_desc')
+      }
+    });
+
+    Lampa.SettingsApi.addParam({
+      component: NS,
+      param: {
+        name: 'oled_dimmer_minutes',
+        type: 'select',
+        values: Suite.t('dimmer_options'),
+        'default': '3'
+      },
+      field: {
+        name: Suite.t('set_dimmer'),
+        description: Suite.t('set_dimmer_desc')
+      }
+    });
+
+    Lampa.SettingsApi.addParam({
+      component: NS,
+      param: {
         name: 'oled_ua_enabled',
         type: 'trigger',
         'default': false
@@ -531,6 +624,21 @@
       field: {
         name: Suite.t('set_backend_url'),
         description: Suite.t('set_backend_url_desc')
+      }
+    });
+
+    Lampa.SettingsApi.addParam({
+      component: NS,
+      param: {
+        name: 'oled_access_token',
+        type: 'input',
+        values: '',
+        'default': '',
+        placeholder: 'X-OLED-Token'
+      },
+      field: {
+        name: Suite.t('set_access_token'),
+        description: Suite.t('set_access_token_desc')
       }
     });
 
@@ -619,44 +727,120 @@
       onChange: function () {
         var backendUrl = Suite.getBackendUrl();
         var apiKey = Suite.getGeminiKey();
-        if (!backendUrl && !apiKey) {
-          Suite.notify(Suite.t('test_nothing_set'));
-          return;
-        }
-        var results = [];
-        var pending = 0;
-        function finish() {
-          pending--;
-          if (pending <= 0) Suite.notify(results.join(' | '));
+        var hasModal = Boolean(window.Lampa && Lampa.Modal && typeof Lampa.Modal.open === 'function' && typeof window.$ === 'function');
+        var enabledCtrl = (window.Lampa && Lampa.Controller && Lampa.Controller.enabled && Lampa.Controller.enabled().name) || 'settings_component';
+        var box = hasModal ? window.$('<div class="oled-ai-box"><div class="oled-empty">' + Suite.esc(Suite.t('diag_running')) + '</div></div>') : null;
+        var closed = false;
+
+        if (hasModal) {
+          Lampa.Modal.open({
+            title: Suite.t('diag_title'),
+            html: box,
+            size: 'medium',
+            onBack: function () {
+              closed = true;
+              Lampa.Modal.close();
+              if (Lampa.Controller) Lampa.Controller.toggle(enabledCtrl);
+            }
+          });
         }
 
+        var rows = [];
+        var pending = 0;
+
+        function renderRows() {
+          if (closed) return;
+          if (!hasModal) {
+            var line = [];
+            for (var r = 0; r < rows.length; r++) {
+              line.push(rows[r].name + ': ' + (rows[r].ok ? 'OK' : 'ERR'));
+            }
+            Suite.notify(line.join(' | '));
+            return;
+          }
+          box.empty();
+          for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            var badgeCls = row.ok ? 'oled-diag-pill--ok' : 'oled-diag-pill--fail';
+            var statusTxt = (row.ok ? ('✓ ' + Suite.t('diag_ok')) : ('✗ ' + Suite.t('diag_fail'))) + (row.ms ? (' · ' + row.ms + ' мс') : '');
+            box.append(
+              '<div class="oled-diag-row">' +
+                '<div><span class="oled-diag-row__name">' + Suite.esc(row.name) + '</span>' +
+                  (row.detail ? '<span class="oled-diag-row__meta">' + Suite.esc(row.detail) + '</span>' : '') +
+                '</div>' +
+                '<div class="oled-diag-pill ' + badgeCls + '">' + Suite.esc(statusTxt) + '</div>' +
+              '</div>'
+            );
+          }
+          if (typeof Lampa.Modal.update === 'function') {
+            try { Lampa.Modal.update(box); } catch (e) {}
+          }
+        }
+
+        function finishOne() {
+          pending--;
+          if (pending <= 0) renderRows();
+        }
+
+        // 1. Plugin version info
+        rows.push({ name: 'OLED Suite Plugin', ok: true, detail: 'v' + Suite.version, ms: 0 });
+
+        // 2. Direct Torrentio check from TV
+        pending++;
+        var t0Tor = Date.now();
+        Suite.requestJson('https://torrentio.strem.fun/manifest.json', { timeout: 6000 }, function (man) {
+          rows.push({ name: 'Torrentio (Direct)', ok: true, detail: (man && man.version) ? ('v' + man.version) : 'OK', ms: Date.now() - t0Tor });
+          finishOne();
+        }, function (err) {
+          rows.push({ name: 'Torrentio (Direct)', ok: false, detail: err.message, ms: Date.now() - t0Tor });
+          finishOne();
+        });
+
+        // 3. Backend /api/diagnostics (checks Worker, Auth, Gemini, Knaben, Eneyida, UASerials, UASerial.tv)
         if (backendUrl) {
           pending++;
-          Suite.requestJson(backendUrl + '/health', { timeout: 10000 }, function (data) {
-            var aiFlag = data && data.gemini_configured ? ' + Server AI' : '';
-            results.push(Suite.t('test_ok_backend') + ' (v' + ((data && data.version) || '?') + aiFlag + ')');
-            finish();
+          var t0Bg = Date.now();
+          Suite.requestJson(backendUrl + '/api/diagnostics', {
+            timeout: 12000,
+            headers: Suite.backendHeaders()
+          }, function (data) {
+            var bgMs = Date.now() - t0Bg;
+            rows.push({
+              name: 'Cloudflare Worker',
+              ok: true,
+              detail: 'v' + ((data && data.version) || '?') + (data && data.auth_required ? ' · Token OK' : ''),
+              ms: bgMs
+            });
+            var checks = (data && Array.isArray(data.checks)) ? data.checks : [];
+            for (var c = 0; c < checks.length; c++) {
+              rows.push(checks[c]);
+            }
+            finishOne();
           }, function (err) {
-            results.push(Suite.t('test_fail_backend') + ': ' + err.message);
-            finish();
+            var detail = (err && err.status === 401) ? Suite.t('diag_auth_fail') : (err && err.message ? err.message : 'Network error');
+            rows.push({ name: 'Cloudflare Worker', ok: false, detail: detail, ms: Date.now() - t0Bg });
+            finishOne();
           });
         }
 
+        // 4. Optional BYOK direct Gemini check
         if (apiKey) {
           pending++;
+          var t0Gem = Date.now();
           var model = Suite.getGeminiModel();
-          var gUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model);
-          Suite.requestJson(gUrl, {
-            timeout: 10000,
+          Suite.requestJson('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model), {
+            timeout: 8000,
             headers: { 'x-goog-api-key': apiKey }
           }, function () {
-            results.push(Suite.t('test_ok_gemini') + ' (' + model + ')');
-            finish();
+            rows.push({ name: 'Gemini API (Direct)', ok: true, detail: model, ms: Date.now() - t0Gem });
+            finishOne();
           }, function (err) {
-            results.push(Suite.t('test_fail_gemini') + ': ' + err.message);
-            finish();
+            rows.push({ name: 'Gemini API (Direct)', ok: false, detail: err.message, ms: Date.now() - t0Gem });
+            finishOne();
           });
         }
+
+        if (pending === 0) renderRows();
       }
     });
   };
@@ -762,6 +946,28 @@
     return '';
   }
 
+  function estimateBitrateMbps(el, streams, sizeGB, options) {
+    var probe = el.ffprobe;
+    if (probe && !Array.isArray(probe) && probe.format && number(probe.format.bit_rate)) {
+      return number(probe.format.bit_rate) / 1000000;
+    }
+    var sumBps = 0;
+    for (var i = 0; i < streams.length; i++) {
+      var st = streams[i];
+      if (!st) continue;
+      var br = number(st.bit_rate) || number(st.tags && (st.tags.BPS || st.tags['BPS-eng']));
+      if (br > 0) sumBps += br;
+    }
+    if (sumBps > 500000) return sumBps / 1000000;
+    if (!options.isSeries && sizeGB > 0) {
+      var mins = number(options.runtimeMinutes) || (sizeGB >= 55 ? 120 : 0);
+      if (mins >= 30 && mins <= 360) {
+        return (sizeGB * 8192) / (mins * 60);
+      }
+    }
+    return 0;
+  }
+
   function resolution(el, title, video) {
     var width = number(video.width);
     var height = number(video.height);
@@ -856,6 +1062,8 @@
     var seeders = number(el.Seeders != null ? el.Seeders : el.seeders);
     var size = sizeInGB(el);
     var heavy = !options.isSeries && size > 65;
+    var bitrateMbps = Math.round(estimateBitrateMbps(el, streams, size, options) * 10) / 10;
+    var neededMbps = (!options.isSeries && bitrateMbps > 55) ? Math.round(bitrateMbps * 1.35) : 0;
     var cam = /\b(camrip|ts|telesync|hdcam|telecine|screener|workprint)\b/i.test(title);
     var dvRisk = hdr.type === 'dv_only' || hdr.type === 'dv_unknown';
     var hdrOk = hdr.confirmed && /^(hdr10plus|hdr10|hybrid)$/.test(hdr.type);
@@ -893,6 +1101,7 @@
     if (audio.hasRus || hintHasRus) badges.push({ kind: 'lang', key: 'badge_rus' });
     if (audio.hasUkr || hintHasUkr) badges.push({ kind: 'lang', key: 'badge_ukr' });
     if (matchedStudio && audio.status !== 'silent' && !dvRisk) badges.push({ kind: 'studio', text: '🎙 ' + matchedStudio });
+    if (neededMbps) badges.push({ kind: 'muted', text: '⚡ ~' + neededMbps + ' Мбит/с' });
     if (heavy) badges.push({ kind: 'muted', key: 'badge_heavy' });
     if (seeders < 3) badges.push({ kind: 'muted', key: 'badge_low_seeds' });
 
@@ -901,6 +1110,7 @@
       hdrConfirmed: hdr.confirmed, dvProfile: hdr.profile, videoConfirmed: video4k && hdrOk,
       tracks: audio.tracks, audioStatus: audio.status, preferredSafe: audio.preferred,
       hasRus: audio.hasRus || hintHasRus, hasUkr: audio.hasUkr || hintHasUkr, matchedStudio: matchedStudio,
+      bitrateMbps: bitrateMbps, neededMbps: neededMbps,
       seeders: seeders, sizeGB: Math.round(size * 100) / 100,
       isOledBest: best, isHeavy: heavy, dim: audio.status === 'silent' || dvRisk || cam || !seeders,
       badges: badges
@@ -921,10 +1131,111 @@
     return {
       isSeries: !!(movie.number_of_seasons || movie.original_name || movie.media_type === 'tv'),
       originalLanguage: movie.original_language,
+      runtimeMinutes: movie.runtime || 0,
       priority: Suite.getPref('oled_audio_priority', 'ru'),
       favoriteStudios: Suite.getFavoriteStudios()
     };
   }
+
+  var TORRENTIO_CACHE = {};
+
+  function getLatestSeason(movie) {
+    if (!movie) return 1;
+    var lastEp = movie.last_episode_to_air && Number(movie.last_episode_to_air.season_number);
+    if (isFinite(lastEp) && lastEp > 0) return lastEp;
+    var count = Number(movie.number_of_seasons);
+    return (isFinite(count) && count > 0) ? count : 1;
+  }
+
+  function fetchTorrentioForMovie(movie, isSeries, onDone) {
+    if (!movie || typeof XMLHttpRequest === 'undefined') {
+      onDone([]);
+      return;
+    }
+    var latestSeason = isSeries ? getLatestSeason(movie) : 0;
+    resolveImdbId(movie, isSeries, function (imdbId) {
+      if (!imdbId) {
+        onDone([]);
+        return;
+      }
+      var cacheKey = imdbId + ':' + (isSeries ? latestSeason : 'm');
+      var cached = TORRENTIO_CACHE[cacheKey];
+      if (cached && (Date.now() - cached.ts) < 600000) {
+        onDone(cached.items.slice());
+        return;
+      }
+
+      var providers = isSeries
+        ? 'rutracker,rutor,torrentgalaxy,1337x,rarbg,eztv'
+        : 'rutracker,rutor,torrentgalaxy,1337x,rarbg,yts';
+      var urls = [];
+      if (isSeries) {
+        urls.push('https://torrentio.strem.fun/providers=' + providers + '|sort=seeders/stream/series/' + encodeURIComponent(imdbId) + ':1:1.json');
+        if (latestSeason > 1) {
+          urls.push('https://torrentio.strem.fun/providers=' + providers + '|sort=seeders/stream/series/' + encodeURIComponent(imdbId) + ':' + latestSeason + ':1.json');
+        }
+      } else {
+        urls.push('https://torrentio.strem.fun/providers=' + providers + '|sort=seeders/stream/movie/' + encodeURIComponent(imdbId) + '.json');
+      }
+
+      var collected = [];
+      var remaining = urls.length;
+      for (var u = 0; u < urls.length; u++) {
+        Suite.requestJson(urls[u], { timeout: 3000 }, function (json) {
+          var streams = (json && Array.isArray(json.streams)) ? json.streams : [];
+          for (var i = 0; i < streams.length && i < 60; i++) {
+            var item = parseTorrentioStream(streams[i]);
+            if (item) collected.push(item);
+          }
+          remaining--;
+          if (remaining <= 0) {
+            TORRENTIO_CACHE[cacheKey] = { ts: Date.now(), items: collected };
+            onDone(collected.slice());
+          }
+        }, function () {
+          remaining--;
+          if (remaining <= 0) {
+            if (collected.length) TORRENTIO_CACHE[cacheKey] = { ts: Date.now(), items: collected };
+            onDone(collected.slice());
+          }
+        });
+      }
+    });
+  }
+
+  function classifyReleaseRadar(items) {
+    if (!Array.isArray(items) || !items.length) {
+      return { tier: 'none', css: 'none', key: 'radar_none' };
+    }
+    var has4kHdr = false;
+    var has4k = false;
+    var has1080 = false;
+    var hasCam = false;
+    var CAM_RE = /\b(camrip|cam|ts|telesync|hdcam|hdts|telecine|screener|workprint)\b/i;
+
+    for (var i = 0; i < items.length; i++) {
+      var t = String((items[i] && items[i].Title) || '');
+      if (!t) continue;
+      if (CAM_RE.test(t)) {
+        hasCam = true;
+        continue;
+      }
+      if (/\b(2160p?|4k|uhd)\b/i.test(t)) {
+        has4k = true;
+        if (/\b(hdr10\+?|hdr|dv|dovi|dolby[\s._-]*vision|hlg)\b/i.test(t)) has4kHdr = true;
+      } else if (/\b(1080p?|fhd|bdrip|remux|web-?dl|bluray)\b/i.test(t)) {
+        has1080 = true;
+      }
+    }
+
+    if (has4kHdr) return { tier: '4k_hdr', css: '4k', key: 'radar_4k_hdr' };
+    if (has4k) return { tier: '4k', css: '4k', key: 'radar_4k' };
+    if (has1080) return { tier: '1080', css: 'hd', key: 'radar_1080' };
+    if (hasCam) return { tier: 'cam', css: 'cam', key: 'radar_cam' };
+    return { tier: 'none', css: 'none', key: 'radar_none' };
+  }
+
+  Suite.classifyReleaseRadar = classifyReleaseRadar;
 
   function extraTorrentsEnabled() {
     return torrentsEnabled() && Suite.getPref('oled_extra_torrents', true) !== false;
@@ -1045,28 +1356,11 @@
       }
     }
 
-    // 1. Torrentio (direct CORS from TV — RuTracker, Rutor, TorrentGalaxy, 1337x, RARBG, YTS)
+    // 1. Torrentio (direct CORS from TV — S1 + latest season for series, cached for instant reuse)
     pending++;
-    resolveImdbId(movie, isSeries, function (imdbId) {
-      if (!imdbId || finished) {
-        finishOne();
-        return;
-      }
-      var providers = isSeries
-        ? 'rutracker,rutor,torrentgalaxy,1337x,rarbg,eztv'
-        : 'rutracker,rutor,torrentgalaxy,1337x,rarbg,yts';
-      var tUrl = 'https://torrentio.strem.fun/providers=' + providers + '|sort=seeders/stream/' +
-        (isSeries ? ('series/' + encodeURIComponent(imdbId) + ':1:1.json') : ('movie/' + encodeURIComponent(imdbId) + '.json'));
-      Suite.requestJson(tUrl, { timeout: 3000 }, function (json) {
-        var streams = (json && Array.isArray(json.streams)) ? json.streams : [];
-        for (var i = 0; i < streams.length && i < 60; i++) {
-          var item = parseTorrentioStream(streams[i]);
-          if (item) collected.push(item);
-        }
-        finishOne();
-      }, function () {
-        finishOne();
-      });
+    fetchTorrentioForMovie(movie, isSeries, function (items) {
+      for (var i = 0; i < items.length; i++) collected.push(items[i]);
+      finishOne();
     });
 
     // 2. Knaben via Cloudflare Worker (global 4K HDR10+ / Remux high-seed releases)
@@ -1076,7 +1370,7 @@
     if (backend && orig) {
       pending++;
       var kUrl = backend + '/api/torrents/knaben?orig=' + encodeURIComponent(orig) + '&year=' + encodeURIComponent(year);
-      Suite.requestJson(kUrl, { timeout: 3000 }, function (json) {
+      Suite.requestJson(kUrl, { timeout: 3000, headers: Suite.backendHeaders() }, function (json) {
         var items = (json && Array.isArray(json.results)) ? json.results : [];
         for (var j = 0; j < items.length; j++) {
           if (items[j] && items[j].Title && items[j].MagnetUri) {
@@ -1323,6 +1617,7 @@
       var tLabel = trackOrder[j];
       parts.push(trackCounts[tLabel] > 1 ? (tLabel + ' ×' + trackCounts[tLabel]) : tLabel);
     }
+    if (meta.neededMbps) parts.push('⚡ ~' + meta.neededMbps + ' Мбит/с');
     if (meta.isHeavy) parts.push(Suite.t('badge_heavy'));
     return parts.join(' · ');
   }
@@ -1497,12 +1792,43 @@
     buttons.append(btn);
   }
 
+  function injectReleaseRadar(e) {
+    if (!torrentsEnabled() || Suite.getPref('oled_release_radar', true) === false) return;
+    if (!e || e.type !== 'complite' || !e.data || !e.data.movie) return;
+    if (typeof XMLHttpRequest === 'undefined') return;
+
+    var render = e.object && e.object.activity && typeof e.object.activity.render === 'function'
+      ? e.object.activity.render()
+      : null;
+    if (!render || render.find('.oled-radar').length) return;
+
+    var buttons = render.find('.full-start-new__buttons');
+    if (!buttons || !buttons.length) buttons = render.find('.full-start__buttons');
+    if (!buttons || !buttons.length) return;
+
+    var movie = e.data.movie;
+    var isSeries = !!(movie.number_of_seasons || movie.original_name || movie.media_type === 'tv');
+
+    fetchTorrentioForMovie(movie, isSeries, function (items) {
+      if (!render || render.find('.oled-radar').length) return;
+      var radar = classifyReleaseRadar(items);
+      // Only show "none yet" for movies/shows released recently or upcoming; skip noise if lookup failed on classics
+      if (radar.tier === 'none') {
+        var yr = parseInt(String(movie.release_date || movie.first_air_date || '').slice(0, 4), 10);
+        if (isFinite(yr) && yr < (new Date().getFullYear() - 1)) return;
+      }
+      var pill = window.$('<div class="oled-radar oled-radar--' + radar.css + '">' + Suite.esc(Suite.t(radar.key)) + '</div>');
+      buttons.before(pill);
+    });
+  }
+
   Suite.initTorrents = function () {
     if (Lampa.Listener && Lampa.Listener.follow) {
       Lampa.Listener.follow('torrent', function (e) {
         if (e && e.type === 'render') renderTorrent(e.element, e.item);
       });
       Lampa.Listener.follow('full', injectTop3Button);
+      Lampa.Listener.follow('full', injectReleaseRadar);
     }
     if (typeof document !== 'undefined' && document.addEventListener) {
       document.addEventListener('visible', renderPoster, true);
@@ -1693,7 +2019,7 @@
     function load(url, success, retry) {
       abortActive();
       var id = generation;
-      activeXhr = Suite.requestJson(url, { timeout: 28000 }, function (data) {
+      activeXhr = Suite.requestJson(url, { timeout: 28000, headers: Suite.backendHeaders() }, function (data) {
         if (destroyed || id !== generation) return;
         activeXhr = null;
         if (data && data.status === 'partial') Suite.notify(Suite.t('ua_partial'));
@@ -2063,6 +2389,125 @@
     }
   };
 
+  /* ========== 25_oled_dimmer.js ========== */
+  /* OLED Pause Dimmer (Samsung OLED burn-in protection while video is paused) */
+
+  Suite.initDimmer = function () {
+    if (typeof document === 'undefined' || !window.Lampa) return;
+    if (window.__LAMPA_OLED_DIMMER_READY__) return;
+    window.__LAMPA_OLED_DIMMER_READY__ = true;
+
+    var overlay = null;
+    var hintEl = null;
+    var pauseTimer = null;
+    var driftTimer = null;
+    var dimmed = false;
+    var paused = false;
+    var driftPos = [
+      { left: '6%', bottom: '7%' },
+      { left: '66%', bottom: '8%' },
+      { left: '62%', bottom: '84%' },
+      { left: '7%', bottom: '82%' }
+    ];
+    var driftIdx = 0;
+
+    function getDelayMs() {
+      var mins = parseInt(String(Suite.getPref('oled_dimmer_minutes', '3') || '0'), 10);
+      return (isFinite(mins) && mins > 0) ? mins * 60000 : 0;
+    }
+
+    function ensureOverlay() {
+      if (overlay) return overlay;
+      overlay = document.createElement('div');
+      overlay.className = 'oled-dimmer';
+      hintEl = document.createElement('div');
+      hintEl.className = 'oled-dimmer__hint';
+      hintEl.textContent = Suite.t('dimmer_hint');
+      overlay.appendChild(hintEl);
+      if (document.body) document.body.appendChild(overlay);
+      return overlay;
+    }
+
+    function clearTimers() {
+      if (pauseTimer) { clearTimeout(pauseTimer); pauseTimer = null; }
+      if (driftTimer) { clearInterval(driftTimer); driftTimer = null; }
+    }
+
+    function hideDimmer() {
+      clearTimers();
+      if (dimmed && overlay) {
+        overlay.className = 'oled-dimmer';
+      }
+      dimmed = false;
+    }
+
+    function showDimmer() {
+      if (!paused) return;
+      var el = ensureOverlay();
+      if (!el) return;
+      dimmed = true;
+      el.className = 'oled-dimmer oled-dimmer--on';
+      if (driftTimer) clearInterval(driftTimer);
+      driftTimer = setInterval(function () {
+        if (!dimmed || !hintEl) return;
+        driftIdx = (driftIdx + 1) % driftPos.length;
+        hintEl.style.left = driftPos[driftIdx].left;
+        hintEl.style.bottom = driftPos[driftIdx].bottom;
+      }, 60000);
+    }
+
+    function scheduleDimmer() {
+      clearTimers();
+      var ms = getDelayMs();
+      if (!ms || !paused) return;
+      pauseTimer = setTimeout(showDimmer, ms);
+    }
+
+    function onPause() {
+      paused = true;
+      scheduleDimmer();
+    }
+
+    function onActive() {
+      paused = false;
+      hideDimmer();
+    }
+
+    function onUserWake() {
+      if (dimmed) {
+        hideDimmer();
+        if (paused) scheduleDimmer();
+      } else if (paused) {
+        scheduleDimmer();
+      }
+    }
+
+    if (Lampa.PlayerVideo && Lampa.PlayerVideo.listener && typeof Lampa.PlayerVideo.listener.follow === 'function') {
+      Lampa.PlayerVideo.listener.follow('pause', onPause);
+      Lampa.PlayerVideo.listener.follow('play', onActive);
+      Lampa.PlayerVideo.listener.follow('rewind', onActive);
+      Lampa.PlayerVideo.listener.follow('destroy', onActive);
+    }
+    if (Lampa.Player && Lampa.Player.listener && typeof Lampa.Player.listener.follow === 'function') {
+      Lampa.Player.listener.follow('destroy', onActive);
+      Lampa.Player.listener.follow('close', onActive);
+    }
+
+    if (document.addEventListener) {
+      document.addEventListener('keydown', onUserWake, true);
+      document.addEventListener('mousedown', onUserWake, true);
+      document.addEventListener('touchstart', onUserWake, true);
+    }
+
+    Suite._dimmer = {
+      onPause: onPause,
+      onActive: onActive,
+      onWake: onUserWake,
+      showNow: showDimmer,
+      isDimmed: function () { return dimmed; }
+    };
+  };
+
   /* ========== 30_gemini_ai.js ========== */
   /* Module 3: Personal Gemini AI Movie Concierge (Direct BYOK CORS OR Backend Proxy) */
 
@@ -2176,7 +2621,7 @@
       return Suite.requestJson(backend + '/api/ai/' + kind, {
         method: 'POST',
         timeout: 28000,
-        headers: { 'Content-Type': 'application/json' },
+        headers: Suite.backendHeaders({ 'Content-Type': 'application/json' }),
         body: payload
       }, onSuccess, onError);
     }
@@ -2709,6 +3154,7 @@
     Suite.initSettings();
     Suite.initTorrents();
     Suite.initUaOnline();
+    if (typeof Suite.initDimmer === 'function') Suite.initDimmer();
     Suite.initGeminiAi();
   }
 
