@@ -1,11 +1,11 @@
-/* Lampa OLED Suite v1.2.0 | Samsung TV / Tizen | Generated via npm run build */
+/* Lampa OLED Suite v1.2.1 | Samsung TV / Tizen | Generated via npm run build */
 
 (function () {
 
   'use strict';
 
   /* ========== 00_core.js ========== */
-  var VERSION = '1.2.0';
+  var VERSION = '1.2.1';
   var NS = 'oled_suite';
 
   var SCRIPT_ORIGIN = '';
@@ -341,9 +341,9 @@
     if (document.getElementById('oled-suite-styles')) return;
 
     var css = [
-      '.oled-badges { display:flex; flex-wrap:wrap; pointer-events:none; }',
+      '.oled-badges { grid-column: 1 / -1; min-width: 0; display:flex; flex-wrap:wrap; pointer-events:none; }',
       '.oled-badge { margin:.3em .4em .1em 0; padding:.18em .5em; border-radius:.3em; font-size:1.04em; font-weight:700; line-height:1.25; white-space:nowrap; }',
-      '.oled-detail { display:none; overflow-wrap:break-word; line-height:1.35; margin-top:.3em; font-size:1em; white-space:normal; }',
+      '.oled-detail { grid-column: 1 / -1; min-width: 0; display:none; overflow-wrap:break-word; line-height:1.35; margin-top:.3em; font-size:1em; white-space:normal; }',
       '.torrent-item.focus .oled-detail, .card.focus .oled-detail { display:block; }',
       '.card__view > .oled-poster { position:absolute; left:4%; bottom:18%; max-width:92%; box-sizing:border-box; z-index:2; padding:.25em .45em; background:rgba(10,14,23,.94); color:#ffe5a0; border-left:.18em solid #efbd62; font-size:1.04em; font-weight:700; pointer-events:none; }',
       '.card__view > .oled-poster--raised { bottom:32%; }',
@@ -942,11 +942,23 @@
     }
     if (/^dv_/.test(meta.hdrType)) parts.push(Suite.t(meta.hdrConfirmed ? 'detail_dv' : 'detail_fallback'));
     if (!meta.tracks.length) parts.push(Suite.t('detail_unknown'));
+    var trackOrder = [];
+    var trackCounts = {};
     for (var i = 0; i < meta.tracks.length; i++) {
       var track = meta.tracks[i];
       var lang = track.language === 'uk' ? 'UA' : track.language.toUpperCase();
-      parts.push((track.preferred && track.safe ? '✓ ' : '') + (lang || '?') + ' ' + (track.codec || '?') +
-        (track.risk ? ' (' + Suite.t('detail_risk') + ')' : track.safe ? '' : ' ?'));
+      var label = (track.preferred && track.safe ? '✓ ' : '') + (lang || '?') + ' ' + (track.codec || '?') +
+        (track.risk ? ' (' + Suite.t('detail_risk') + ')' : track.safe ? '' : ' ?');
+      if (!trackCounts[label]) {
+        trackCounts[label] = 1;
+        trackOrder.push(label);
+      } else {
+        trackCounts[label]++;
+      }
+    }
+    for (var j = 0; j < trackOrder.length; j++) {
+      var tLabel = trackOrder[j];
+      parts.push(trackCounts[tLabel] > 1 ? (tLabel + ' ×' + trackCounts[tLabel]) : tLabel);
     }
     if (meta.isHeavy) parts.push(Suite.t('badge_heavy'));
     return parts.join(' · ');
