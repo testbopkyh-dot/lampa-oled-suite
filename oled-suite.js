@@ -1,11 +1,11 @@
-/* Lampa OLED Suite v1.5.0 | Samsung TV / Tizen | Generated via npm run build */
+/* Lampa OLED Suite v1.5.1 | Samsung TV / Tizen | Generated via npm run build */
 
 (function () {
 
   'use strict';
 
   /* ========== 00_core.js ========== */
-  var VERSION = '1.5.0';
+  var VERSION = '1.5.1';
   var NS = 'oled_suite';
 
   var SCRIPT_ORIGIN = '';
@@ -932,6 +932,8 @@
     return aliases[key] || key;
   }
 
+  Suite.normalizeAudioLang = language;
+
   function audioInfo(streams, priority, original) {
     var tracks = [];
     var preferred = false;
@@ -1785,6 +1787,56 @@
     return item;
   }
 
+  function enrichItemLanguages(item) {
+    if (!item) return item;
+    normalizeFfprobe(item);
+    var norm = typeof Suite.normalizeAudioLang === 'function'
+      ? Suite.normalizeAudioLang
+      : function (v) { return String(v || '').trim().toLowerCase().slice(0, 2); };
+
+    var found = [];
+    var seen2 = {};
+    var existing = Array.isArray(item.languages) ? item.languages : null;
+    if (existing) {
+      for (var e = 0; e < existing.length; e++) {
+        var ec = norm(existing[e]);
+        if (ec && !seen2[ec.slice(0, 2)]) {
+          seen2[ec.slice(0, 2)] = true;
+          found.push(ec);
+        }
+      }
+    }
+
+    var probe = Array.isArray(item.ffprobe) ? item.ffprobe : [];
+    for (var i = 0; i < probe.length; i++) {
+      var st = probe[i];
+      if (!st || st.codec_type !== 'audio') continue;
+      var tags = st.tags || {};
+      var code = norm(tags.language || tags.LANGUAGE || st.language);
+      if (code && !seen2[code.slice(0, 2)]) {
+        seen2[code.slice(0, 2)] = true;
+        found.push(code);
+      }
+    }
+
+    var hints = Array.isArray(item._oledLangs) ? item._oledLangs : [];
+    for (var h = 0; h < hints.length; h++) {
+      var hc = norm(hints[h]);
+      if (hc && !seen2[hc.slice(0, 2)]) {
+        seen2[hc.slice(0, 2)] = true;
+        found.push(hc);
+      }
+    }
+
+    // Only set item.languages when non-empty so Lampa's title fallback still works on unprobed items.
+    if (found.length) {
+      item.languages = found;
+    } else if (existing && !existing.length) {
+      delete item.languages;
+    }
+    return item;
+  }
+
   function isBetterDuplicate(candidate, existing) {
     var candProbe = hasFfprobe(candidate);
     var existProbe = hasFfprobe(existing);
@@ -1799,14 +1851,14 @@
     if (!Array.isArray(results) || !Array.isArray(extras) || !extras.length) return 0;
     var byKey = {};
     for (var i = 0; i < results.length; i++) {
-      normalizeFfprobe(results[i]);
+      enrichItemLanguages(results[i]);
       var k = torrentDedupeKey(results[i]);
       if (k && !(k in byKey)) byKey[k] = i;
     }
     var added = 0;
     var uniqueExtras = [];
     for (var j = 0; j < extras.length; j++) {
-      var ex = normalizeFfprobe(extras[j]);
+      var ex = enrichItemLanguages(extras[j]);
       var ek = torrentDedupeKey(ex);
       if (!ek) continue;
       if (ek in byKey) {
@@ -1941,6 +1993,7 @@
   Suite.fetchExtraTorrents = fetchExtraTorrents;
   Suite.resolveSearchQueries = resolveSearchQueries;
   Suite.capTopTorrents = capTopTorrents;
+  Suite.enrichItemLanguages = enrichItemLanguages;
 
   function sortSmart(items, movie) {
     var options = torrentOptions(movie);
@@ -2074,7 +2127,7 @@
           var addedExtra = 0;
           var totalBeforeCap = 0;
           if (nativeData && Array.isArray(nativeData.Results)) {
-            nativeData.Results.forEach(normalizeFfprobe);
+            nativeData.Results.forEach(enrichItemLanguages);
             if (altItems.length) addedAlt = mergeExtraTorrents(nativeData.Results, altItems);
             if (extraItems.length) addedExtra = mergeExtraTorrents(nativeData.Results, extraItems);
             totalBeforeCap = nativeData.Results.length;
