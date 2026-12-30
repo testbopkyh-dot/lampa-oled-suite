@@ -1,11 +1,11 @@
-/* Lampa OLED Suite v1.4.2 | Samsung TV / Tizen | Generated via npm run build */
+/* Lampa OLED Suite v1.4.3 | Samsung TV / Tizen | Generated via npm run build */
 
 (function () {
 
   'use strict';
 
   /* ========== 00_core.js ========== */
-  var VERSION = '1.4.2';
+  var VERSION = '1.4.3';
   var NS = 'oled_suite';
 
   var SCRIPT_ORIGIN = '';
@@ -31,6 +31,9 @@
       set_torrents_on_desc: 'Метки качества и рисков. На выделенной раздаче видны дорожки и кодеки.',
       set_smart_sort: 'Пункт «OLED Smart» в сортировке',
       set_smart_sort_desc: 'Выберите с пульта для текущего списка. Для возврата выберите любую обычную сортировку.',
+      set_quality_mode: 'Приоритет качества OLED Smart',
+      set_quality_mode_desc: 'Топ-раздачи по убыванию (Remux → BDRip → WEB-DL) или баланс до 45 ГБ для слабого Wi-Fi',
+      quality_modes: { max: 'Макс. качество (Remux → BDRip → WEB-DL)', balanced: 'Баланс для Wi-Fi (10–45 ГБ выше Remux)' },
       set_priority: 'Приоритет звука',
       set_priority_desc: 'Только для ранжирования. Звуковую дорожку выбирайте в плеере.',
       priorities: { ru: 'Русский', uk: 'Украинский', original: 'Оригинал', any: 'Любая совместимая' },
@@ -144,6 +147,9 @@
       set_torrents_on_desc: 'Позначки якості та ризиків. У фокусі видно доріжки й кодеки.',
       set_smart_sort: 'Пункт «OLED Smart» у сортуванні',
       set_smart_sort_desc: 'Для поточного списку. Щоб повернутися, виберіть звичайне сортування.',
+      set_quality_mode: 'Пріоритет якості OLED Smart',
+      set_quality_mode_desc: 'Топ-роздачі за спаданням (Remux → BDRip → WEB-DL) або баланс до 45 ГБ для слабкого Wi-Fi',
+      quality_modes: { max: 'Макс. якість (Remux → BDRip → WEB-DL)', balanced: 'Баланс для Wi-Fi (10–45 ГБ вище Remux)' },
       set_priority: 'Пріоритет звуку',
       set_priority_desc: 'Лише для сортування. Доріжку вибирайте у плеєрі.',
       priorities: { ru: 'Російська', uk: 'Українська', original: 'Оригінал', any: 'Будь-яка сумісна' },
@@ -529,6 +535,20 @@
       field: {
         name: Suite.t('set_smart_sort'),
         description: Suite.t('set_smart_sort_desc')
+      }
+    });
+
+    Lampa.SettingsApi.addParam({
+      component: NS,
+      param: {
+        name: 'oled_quality_mode',
+        type: 'select',
+        values: Suite.t('quality_modes'),
+        'default': 'max'
+      },
+      field: {
+        name: Suite.t('set_quality_mode'),
+        description: Suite.t('set_quality_mode_desc')
       }
     });
 
@@ -1040,11 +1060,21 @@
     return { type: type, confirmed: confirmed, profile: profile };
   }
 
+  function sourceTier(el, title) {
+    var hint = [title, (el.info || {}).type, el.quality, el.release_quality].join(' ');
+    if (/\b(?:bd|uhd[\s._-]*)?remux\b/i.test(hint)) return 'remux';
+    if (/\b(?:uhd[\s._-]*)?(?:bdrip|uhdrip|blu[\s._-]*ray|bdmv)\b/i.test(hint)) return 'bluray';
+    if (/\bweb[\s._-]*dl\b/i.test(hint)) return 'webdl';
+    if (/\b(?:web[\s._-]*rip|hdtv|hdrip)\b/i.test(hint)) return 'webrip';
+    return '';
+  }
+
   Suite.analyzeTorrent = function (el, options) {
     el = el || {};
     options = options || {};
     var priority = options.priority || (options.preferUkr === true ? 'uk' : 'ru');
     if (priority === 'ua') priority = 'uk';
+    var qualityMode = options.qualityMode === 'balanced' ? 'balanced' : 'max';
     var title = String(el.Title || el.title || '');
     var probe = el.ffprobe || [];
     var streams = Array.isArray(probe) ? probe : (probe.streams || []);
@@ -1071,6 +1101,7 @@
     }
     var hdr = videoInfo(el, video, title);
     var res = resolution(el, title, video);
+    var srcTier = sourceTier(el, title);
     var seeders = number(el.Seeders != null ? el.Seeders : el.seeders);
     var size = sizeInGB(el);
     var heavy = !options.isSeries && size > 65;
@@ -1081,26 +1112,58 @@
     var hdrOk = hdr.confirmed && /^(hdr10plus|hdr10|hybrid)$/.test(hdr.type);
     var video4k = number(video.width) >= 3800 && number(video.width) <= 4096 &&
       number(video.height) > 1080 && number(video.height) <= 2160 && /^(hevc|vp9|av1)$/i.test(video.codec_name);
-    var optimal = options.isSeries || (size >= 10 && size <= 42);
+    var optimal = options.isSeries || (qualityMode === 'balanced'
+      ? (size >= 10 && size <= 45)
+      : (size >= 10 && (!heavy || seeders >= 10)));
     var best = !!(video4k && hdrOk && audio.preferred && !cam && seeders >= 8 && optimal);
     var matchedStudio = matchFavoriteStudio(el, streams, options.favoriteStudios);
 
-    // Leave a full tier between a verified track and an unrelated compatible track.
-    var score = audio.preferred ? 2000 : audio.safe ? 1000 : audio.status === 'silent' ? -1000 : (hintMatchesPriority ? 450 : 0);
-    score += res === 2160 ? 400 : res === 1080 ? 220 : res === 720 ? 90 : 0;
-    if (hdrOk) score += hdr.type === 'hdr10plus' ? 180 : 140;
-    else if (!dvRisk && /^(hdr10plus|hdr10|hdr)$/.test(hdr.type)) score += hdr.type === 'hdr10plus' ? 95 : 75;
+    // 1. Hardware playability & preferred language audio tier (keeps full separation above video bonuses).
+    var score = audio.preferred ? 2200 : audio.safe ? 1000 : audio.status === 'silent' ? -1200 : (hintMatchesPriority ? 450 : 0);
+
+    // 2. Picture quality: resolution + OLED HDR format.
+    score += res === 2160 ? 450 : res === 1080 ? 220 : res === 720 ? 80 : 0;
+    if (hdrOk) score += hdr.type === 'hdr10plus' ? 200 : 150;
+    else if (hdr.confirmed && hdr.type === 'hlg') score += 60;
+    else if (!dvRisk && /^(hdr10plus|hdr10|hdr)$/.test(hdr.type)) score += hdr.type === 'hdr10plus' ? 110 : 85;
+    else if (!dvRisk && hdr.type === 'hlg') score += 30;
     if (dvRisk) score -= hdr.type === 'dv_only' ? 1700 : 1100;
     if (cam) score -= 2200;
-    if (matchedStudio && audio.status !== 'silent' && !dvRisk && !cam) score += 60;
-    if (!options.isSeries && size) {
-      if (heavy) score -= 35;
-      else if (res === 2160 && optimal) score += 70;
-      else if (res === 2160 && size < 6) score -= 40;
-      else if (res === 1080 && size >= 4 && size <= 18) score += 40;
-    }
-    score += seeders >= 100 ? 90 : seeders >= 30 ? 75 : seeders >= 8 ? 55 : seeders >= 3 ? 25 : seeders ? -30 : -180;
+
+    // 3. Streamability / real playback reliability (seeders + heavy-file seeder floor).
+    if (!seeders) score -= 2500;
+    else if (seeders < 3) score -= 450;
+    else if (seeders < 8) score += 15;
+    else if (seeders < 30) score += 95;
+    else if (seeders < 100) score += 135;
+    else score += 165;
+    if (heavy && seeders > 0 && seeders < 10) score -= seeders < 8 ? 140 : 70;
     score += Math.min(seeders, 999) * 0.01;
+
+    // 4. Descending source & bitrate quality (Remux -> BDRip -> WEB-DL -> WEBRip).
+    if (seeders >= 3 && !cam) {
+      if (srcTier === 'remux') score += qualityMode === 'balanced' ? 50 : (seeders >= 10 ? 140 : 65);
+      else if (srcTier === 'bluray') score += 90;
+      else if (srcTier === 'webdl') score += 45;
+      else if (srcTier === 'webrip') score += 15;
+    }
+
+    if (!options.isSeries && size) {
+      if (qualityMode === 'balanced') {
+        if (heavy) score -= 65;
+        else if (res === 2160 && size >= 10 && size <= 45) score += 85;
+        else if (res === 2160 && size < 6) score -= 50;
+        else if (res === 1080 && size >= 4 && size <= 18) score += 45;
+      } else {
+        if (res === 2160 && size < 6) score -= 50;
+        else if (bitrateMbps > 0) score += Math.min(bitrateMbps, 85) * 1.2;
+        else if (res === 2160 && size >= 10) score += Math.min(size, 80) * 1.1;
+        else if (res === 1080 && size >= 4) score += Math.min(size, 30);
+      }
+    }
+
+    // 5. Favorite studio tie-breaker (only on playable, safe releases).
+    if (matchedStudio && audio.status !== 'silent' && !dvRisk && !cam && seeders >= 3) score += 60;
 
     var badges = [];
     if (best) badges.push({ kind: 'best', key: 'badge_best' });
@@ -1120,7 +1183,7 @@
     if (seeders < 3) badges.push({ kind: 'muted', key: 'badge_low_seeds' });
 
     return {
-      score: Math.round(score * 100) / 100, resolution: res, hdrType: hdr.type,
+      score: Math.round(score * 100) / 100, resolution: res, sourceTier: srcTier, hdrType: hdr.type,
       hdrConfirmed: hdr.confirmed, dvProfile: hdr.profile, videoConfirmed: video4k && hdrOk,
       tracks: audio.tracks, audioStatus: audio.status, preferredSafe: audio.preferred,
       hasRus: audio.hasRus || hintHasRus, hasUkr: audio.hasUkr || hintHasUkr, matchedStudio: matchedStudio,
@@ -1147,6 +1210,7 @@
       originalLanguage: movie.original_language,
       runtimeMinutes: movie.runtime || 0,
       priority: Suite.getPref('oled_audio_priority', 'ru'),
+      qualityMode: Suite.getPref('oled_quality_mode', 'max'),
       favoriteStudios: Suite.getFavoriteStudios()
     };
   }
