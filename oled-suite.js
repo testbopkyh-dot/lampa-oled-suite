@@ -1,11 +1,11 @@
-/* Lampa OLED Suite v1.4.3 | Samsung TV / Tizen | Generated via npm run build */
+/* Lampa OLED Suite v1.5.0 | Samsung TV / Tizen | Generated via npm run build */
 
 (function () {
 
   'use strict';
 
   /* ========== 00_core.js ========== */
-  var VERSION = '1.4.3';
+  var VERSION = '1.5.0';
   var NS = 'oled_suite';
 
   var SCRIPT_ORIGIN = '';
@@ -36,7 +36,14 @@
       quality_modes: { max: 'Макс. качество (Remux → BDRip → WEB-DL)', balanced: 'Баланс для Wi-Fi (10–45 ГБ выше Remux)' },
       set_priority: 'Приоритет звука',
       set_priority_desc: 'Только для ранжирования. Звуковую дорожку выбирайте в плеере.',
-      priorities: { ru: 'Русский', uk: 'Украинский', original: 'Оригинал', any: 'Любая совместимая' },
+      priorities: { ru: 'Русский', uk: 'Украинский', ru_uk: 'Русский + Украинский', original: 'Оригинал', any: 'Любая совместимая' },
+      set_multi_search: 'Мульти-поиск по всем названиям',
+      set_multi_search_desc: 'Параллельно ищет по RU, EN и UA названиям (спасает аниме и сериалы) и собирает топ без дублей',
+      set_max_results: 'Лимит раздач на странице',
+      set_max_results_desc: 'При большом числе раздач оставляет топ лучших, чтобы телевизор не тормозил',
+      max_results_options: { '50': 'Топ 50 (макс. плавность)', '80': 'Топ 80 (Рекомендуется)', '120': 'Топ 120', '0': 'Без лимита' },
+      multi_search_done: 'Мульти-поиск: {q} назв. · топ {kept} из {total}',
+      multi_search_added: 'Мульти-поиск: {q} назв. · +{added} доп. раздач',
       set_extra_torrents: 'Доп. торренты (Torrentio + Knaben)',
       set_extra_torrents_desc: 'Добавлять быстрые раздачи с RuTracker, Rutor, TorrentGalaxy, 1337x и Knaben в общий список торрентов',
       set_fav_studios: 'Любимые студии озвучки',
@@ -152,7 +159,14 @@
       quality_modes: { max: 'Макс. якість (Remux → BDRip → WEB-DL)', balanced: 'Баланс для Wi-Fi (10–45 ГБ вище Remux)' },
       set_priority: 'Пріоритет звуку',
       set_priority_desc: 'Лише для сортування. Доріжку вибирайте у плеєрі.',
-      priorities: { ru: 'Російська', uk: 'Українська', original: 'Оригінал', any: 'Будь-яка сумісна' },
+      priorities: { ru: 'Російська', uk: 'Українська', ru_uk: 'Російська + Українська', original: 'Оригінал', any: 'Будь-яка сумісна' },
+      set_multi_search: 'Мульти-пошук за всіма назвами',
+      set_multi_search_desc: 'Паралельно шукає за RU, EN та UA назвами (рятує аніме й серіали) і збирає топ без дублів',
+      set_max_results: 'Ліміт роздач на сторінці',
+      set_max_results_desc: 'Коли роздач забагато, залишає топ найкращих, щоб телевізор не гальмував',
+      max_results_options: { '50': 'Топ 50 (макс. плавність)', '80': 'Топ 80 (Рекомендується)', '120': 'Топ 120', '0': 'Без ліміту' },
+      multi_search_done: 'Мульти-пошук: {q} назв · топ {kept} із {total}',
+      multi_search_added: 'Мульти-пошук: {q} назв · +{added} дод. роздач',
       set_extra_torrents: 'Дод. торенти (Torrentio + Knaben)',
       set_extra_torrents_desc: 'Додавати швидкі роздачі з RuTracker, Rutor, TorrentGalaxy, 1337x та Knaben у список торентів',
       set_fav_studios: 'Улюблені студії озвучки',
@@ -569,6 +583,33 @@
     Lampa.SettingsApi.addParam({
       component: NS,
       param: {
+        name: 'oled_multi_search',
+        type: 'trigger',
+        'default': true
+      },
+      field: {
+        name: Suite.t('set_multi_search'),
+        description: Suite.t('set_multi_search_desc')
+      }
+    });
+
+    Lampa.SettingsApi.addParam({
+      component: NS,
+      param: {
+        name: 'oled_max_results',
+        type: 'select',
+        values: Suite.t('max_results_options'),
+        'default': '80'
+      },
+      field: {
+        name: Suite.t('set_max_results'),
+        description: Suite.t('set_max_results_desc')
+      }
+    });
+
+    Lampa.SettingsApi.addParam({
+      component: NS,
+      param: {
         name: 'oled_extra_torrents',
         type: 'trigger',
         'default': true
@@ -908,9 +949,11 @@
       if (codec === 'EC3') codec = 'EAC3';
       var ok = /^(AC3|EAC3|AAC|MP3)$/.test(codec);
       var risk = /^(DTS.*|DCA|TRUEHD|MLP)$/.test(codec);
-      var match = priority === 'any' || (priority === 'original'
-        ? (original ? lang === original : Number((st.disposition || {}).original) === 1)
-        : lang === priority);
+      var match = priority === 'any' || (priority === 'ru_uk'
+        ? (lang === 'ru' || lang === 'uk')
+        : (priority === 'original'
+          ? (original ? lang === original : Number((st.disposition || {}).original) === 1)
+          : lang === priority));
       if (ok) safe++;
       if (risk) risky++;
       if (match && ok) preferred = true;
@@ -1096,7 +1139,7 @@
         var hl = language(hintLangs[h]);
         if (hl === 'ru') hintHasRus = true;
         if (hl === 'uk') hintHasUkr = true;
-        if (priority === 'any' || hl === priority) hintMatchesPriority = true;
+        if (priority === 'any' || (priority === 'ru_uk' ? (hl === 'ru' || hl === 'uk') : hl === priority)) hintMatchesPriority = true;
       }
     }
     var hdr = videoInfo(el, video, title);
@@ -1430,16 +1473,227 @@
     }
   }
 
-  function fetchExtraTorrents(movie, onDone) {
+  var TMDB_TITLES_CACHE = {};
+
+  function multiSearchEnabled() {
+    return torrentsEnabled() && Suite.getPref('oled_multi_search', true) !== false;
+  }
+
+  function getMaxResultsLimit() {
+    var raw = parseInt(String(Suite.getPref('oled_max_results', '80')), 10);
+    return (isFinite(raw) && raw > 0) ? raw : 0;
+  }
+
+  function cleanQueryBase(str) {
+    return String(str || '')
+      .replace(/\s*\(\d{4}\)\s*$/g, '')
+      .replace(/\s+(?:19|20)\d{2}\s*$/g, '')
+      .replace(/\s+S\d{1,2}\s*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function normalizeQueryKey(str) {
+    return String(str || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  }
+
+  function hasSearchableScript(str) {
+    return /[A-Za-zА-Яа-яЁёІіЇїЄєҐґ]/.test(String(str || ''));
+  }
+
+  function isLatinTitle(str) {
+    var s = String(str || '');
+    return /[A-Za-z]/.test(s) && !/[А-Яа-яЁёІіЇїЄєҐґ]/.test(s);
+  }
+
+  function isUkrainianTitle(str) {
+    return /[ІіЇїЄєҐґ]/.test(String(str || ''));
+  }
+
+  function extractSyncTitles(params, movie) {
+    var enList = [];
+    var ruList = [];
+    var ukList = [];
+    var otherList = [];
+    var seen = {};
+
+    function pushBucket(bucket, raw) {
+      var c = cleanQueryBase(raw);
+      if (c.length < 2 || !hasSearchableScript(c)) return;
+      var k = normalizeQueryKey(c);
+      if (seen[k]) return;
+      seen[k] = true;
+      bucket.push(c);
+    }
+
+    var orig = movie.original_title || movie.original_name || (params && params.search_two) || '';
+    var loc = movie.title || movie.name || (params && params.search_one) || '';
+
+    if (isLatinTitle(orig)) pushBucket(enList, orig);
+    else if (isUkrainianTitle(orig)) pushBucket(ukList, orig);
+    else pushBucket(ruList, orig);
+
+    if (isLatinTitle(loc)) pushBucket(enList, loc);
+    else if (isUkrainianTitle(loc)) pushBucket(ukList, loc);
+    else pushBucket(ruList, loc);
+
+    if (params && params.search_two) {
+      if (isLatinTitle(params.search_two)) pushBucket(enList, params.search_two);
+      else pushBucket(otherList, params.search_two);
+    }
+    if (params && params.search_one) {
+      if (isLatinTitle(params.search_one)) pushBucket(enList, params.search_one);
+      else pushBucket(ruList, params.search_one);
+    }
+
+    var altObj = movie.alternative_titles || {};
+    var altArr = [];
+    if (Array.isArray(altObj.results)) altArr = altArr.concat(altObj.results);
+    if (Array.isArray(altObj.titles)) altArr = altArr.concat(altObj.titles);
+    for (var i = 0; i < altArr.length; i++) {
+      var a = altArr[i];
+      if (!a || !a.title) continue;
+      var iso = String(a.iso_3166_1 || '').toUpperCase();
+      if (iso === 'US' || iso === 'GB') pushBucket(enList, a.title);
+      else if (iso === 'UA') pushBucket(ukList, a.title);
+      else if (iso === 'RU') pushBucket(ruList, a.title);
+    }
+
+    if (Array.isArray(movie.names)) {
+      for (var n = 0; n < movie.names.length; n++) {
+        var nm = movie.names[n];
+        if (isLatinTitle(nm)) pushBucket(enList, nm);
+        else if (isUkrainianTitle(nm)) pushBucket(ukList, nm);
+        else pushBucket(otherList, nm);
+      }
+    }
+
+    var trArr = movie.translations && Array.isArray(movie.translations.translations)
+      ? movie.translations.translations
+      : (Array.isArray(movie.translations) ? movie.translations : []);
+    for (var t = 0; t < trArr.length; t++) {
+      var tr = trArr[t];
+      var trName = tr && tr.data && (tr.data.title || tr.data.name);
+      if (!trName) continue;
+      var lang = String(tr.iso_639_1 || '').toLowerCase();
+      if (lang === 'en') pushBucket(enList, trName);
+      else if (lang === 'uk') pushBucket(ukList, trName);
+      else if (lang === 'ru') pushBucket(ruList, trName);
+    }
+
+    return { en: enList, ru: ruList, uk: ukList, other: otherList };
+  }
+
+  function buildAlternativeQueriesFromBuckets(params, movie, buckets) {
+    var isSeries = !!(movie.number_of_seasons || movie.original_name || movie.media_type === 'tv');
+    var year = String(movie.first_air_date || movie.release_date || '').slice(0, 4);
+    var validYear = /^(?:19|20)\d{2}$/.test(year) ? year : '';
+    var nativeSearch = String((params && params.search) || '').trim();
+    var seasonMatch = nativeSearch.match(/\s+(S\d{1,2})\s*$/i);
+    var seasonSuffix = seasonMatch ? (' ' + seasonMatch[1].toUpperCase()) : '';
+    var nativeNorm = normalizeQueryKey(nativeSearch);
+
+    var ordered = [];
+    if (buckets.en.length) ordered.push(buckets.en[0]);
+    if (buckets.ru.length) ordered.push(buckets.ru[0]);
+    if (buckets.uk.length) ordered.push(buckets.uk[0]);
+    for (var o = 0; o < buckets.other.length; o++) ordered.push(buckets.other[o]);
+    if (buckets.en.length > 1) ordered.push(buckets.en[1]);
+
+    var queries = [];
+    var used = {};
+    if (nativeNorm) used[nativeNorm] = true;
+
+    for (var i = 0; i < ordered.length && queries.length < 3; i++) {
+      var base = ordered[i];
+      if (!base) continue;
+      var q = base;
+      // For short single-word movies, include release year to prevent unrelated matches; never append first-air year for TV series.
+      if (!isSeries && validYear && (base.length < 10 || base.indexOf(' ') === -1)) {
+        q = base + ' ' + validYear;
+      }
+      if (seasonSuffix) q = q + seasonSuffix;
+      var k = normalizeQueryKey(q);
+      if (!k || used[k]) continue;
+      used[k] = true;
+      queries.push(q);
+    }
+
+    return {
+      queries: queries,
+      englishTitle: buckets.en.length ? buckets.en[0] : ''
+    };
+  }
+
+  function resolveSearchQueries(params, movie, done) {
+    movie = movie || {};
+    var buckets = extractSyncTitles(params, movie);
+    var isSeries = !!(movie.number_of_seasons || movie.original_name || movie.media_type === 'tv');
+    var rawOrig = String(movie.original_title || movie.original_name || '');
+    var origNonLatin = rawOrig.length > 0 && !hasSearchableScript(rawOrig);
+    var needsTmdb = (!buckets.en.length || (origNonLatin && !buckets.uk.length)) && movie.id && window.Lampa;
+
+    var srcTmdb = window.Lampa && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb;
+    var tmdb = (srcTmdb && typeof srcTmdb.get === 'function') ? srcTmdb : (window.Lampa && Lampa.TMDB);
+    if (!needsTmdb || !tmdb || typeof tmdb.get !== 'function') {
+      done(buildAlternativeQueriesFromBuckets(params, movie, buckets));
+      return;
+    }
+
+    var type = isSeries ? 'tv' : 'movie';
+    var cacheKey = type + ':' + movie.id;
+    var cached = TMDB_TITLES_CACHE[cacheKey];
+    if (cached) {
+      if (cached.en && buckets.en.indexOf(cached.en) === -1) buckets.en.unshift(cached.en);
+      if (cached.uk && buckets.uk.indexOf(cached.uk) === -1) buckets.uk.unshift(cached.uk);
+      if (cached.ru && buckets.ru.indexOf(cached.ru) === -1) buckets.ru.push(cached.ru);
+      done(buildAlternativeQueriesFromBuckets(params, movie, buckets));
+      return;
+    }
+
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      done(buildAlternativeQueriesFromBuckets(params, movie, buckets));
+    }, 1200);
+
+    function finish(res) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      var entry = { en: '', uk: '', ru: '' };
+      var list = res && Array.isArray(res.translations) ? res.translations : [];
+      for (var i = 0; i < list.length; i++) {
+        var tr = list[i];
+        var nm = cleanQueryBase(tr && tr.data && (tr.data.title || tr.data.name));
+        if (!nm || !hasSearchableScript(nm)) continue;
+        var lang = String(tr.iso_639_1 || '').toLowerCase();
+        if (lang === 'en' && !entry.en && isLatinTitle(nm)) entry.en = nm;
+        else if (lang === 'uk' && !entry.uk) entry.uk = nm;
+        else if (lang === 'ru' && !entry.ru) entry.ru = nm;
+      }
+      TMDB_TITLES_CACHE[cacheKey] = entry;
+      if (entry.en && buckets.en.indexOf(entry.en) === -1) buckets.en.unshift(entry.en);
+      if (entry.uk && buckets.uk.indexOf(entry.uk) === -1) buckets.uk.unshift(entry.uk);
+      if (entry.ru && buckets.ru.indexOf(entry.ru) === -1) buckets.ru.push(entry.ru);
+      done(buildAlternativeQueriesFromBuckets(params, movie, buckets));
+    }
+
+    tmdb.get(type + '/' + movie.id + '/translations', {}, finish, function () { finish(null); });
+  }
+
+  function fetchExtraTorrents(movie, onDone, preferredEnglish) {
     if (!extraTorrentsEnabled() || !movie || typeof XMLHttpRequest === 'undefined') {
       onDone([]);
       return;
     }
     var isSeries = !!(movie.number_of_seasons || movie.original_name || movie.media_type === 'tv');
     var backend = Suite.getBackendUrl();
-    var orig = String(movie.original_title || movie.original_name || movie.title || movie.name || '').trim();
+    var rawOrig = String(movie.original_title || movie.original_name || movie.title || movie.name || '').trim();
+    var orig = String(preferredEnglish || (hasSearchableScript(rawOrig) ? rawOrig : (movie.title || movie.name || rawOrig))).trim();
     var year = String(movie.release_date || movie.first_air_date || '').slice(0, 4);
-    var wantsKnaben = Boolean(backend && orig);
+    var wantsKnaben = Boolean(backend && orig && hasSearchableScript(orig));
 
     // Pre-calculate pending count before starting either request so synchronous cache hits never drop Knaben
     var collected = [];
@@ -1468,7 +1722,7 @@
 
     // 2. Knaben via Cloudflare Worker (global 4K HDR10+ / Remux high-seed releases)
     if (wantsKnaben) {
-      var kUrl = backend + '/api/torrents/knaben?orig=' + encodeURIComponent(orig) + '&year=' + encodeURIComponent(year);
+      var kUrl = backend + '/api/torrents/knaben?orig=' + encodeURIComponent(orig) + '&year=' + encodeURIComponent(isSeries ? '' : year);
       Suite.requestJson(kUrl, { timeout: 3000, headers: Suite.backendHeaders() }, function (json) {
         var items = (json && Array.isArray(json.results)) ? json.results : [];
         for (var j = 0; j < items.length; j++) {
@@ -1512,25 +1766,172 @@
     return ex;
   }
 
+  function torrentDedupeKey(item) {
+    var h = extractInfoHash(item);
+    if (h) return 'h:' + h;
+    var t = String((item && item.Title) || '').toLowerCase().replace(/[^a-z0-9а-яёіїєґ]+/gi, ' ').trim();
+    if (!t) return '';
+    var mb = Math.round((Number(item.Size) || 0) / 1048576);
+    return 't:' + t + '|' + mb;
+  }
+
+  function hasFfprobe(item) {
+    if (!item || !item.ffprobe) return false;
+    return Array.isArray(item.ffprobe) ? item.ffprobe.length > 0 : Array.isArray(item.ffprobe.streams) && item.ffprobe.streams.length > 0;
+  }
+
+  function normalizeFfprobe(item) {
+    if (item && item.ffprobe && Array.isArray(item.ffprobe.streams)) item.ffprobe = item.ffprobe.streams;
+    return item;
+  }
+
+  function isBetterDuplicate(candidate, existing) {
+    var candProbe = hasFfprobe(candidate);
+    var existProbe = hasFfprobe(existing);
+    if (candProbe !== existProbe) return candProbe;
+    var candExtra = !!(candidate && candidate._oledExtra);
+    var existExtra = !!(existing && existing._oledExtra);
+    if (candExtra !== existExtra) return !candExtra;
+    return (Number(candidate && candidate.Seeders) || 0) > (Number(existing && existing.Seeders) || 0);
+  }
+
   function mergeExtraTorrents(results, extras) {
-    if (!Array.isArray(results) || !Array.isArray(extras) || !extras.length) return;
-    var seenHashes = {};
+    if (!Array.isArray(results) || !Array.isArray(extras) || !extras.length) return 0;
+    var byKey = {};
     for (var i = 0; i < results.length; i++) {
-      var h = extractInfoHash(results[i]);
-      if (h) seenHashes[h] = true;
+      normalizeFfprobe(results[i]);
+      var k = torrentDedupeKey(results[i]);
+      if (k && !(k in byKey)) byKey[k] = i;
     }
-    var unique = [];
+    var added = 0;
+    var uniqueExtras = [];
     for (var j = 0; j < extras.length; j++) {
-      var ex = extras[j];
-      var eh = extractInfoHash(ex);
-      if (!eh || seenHashes[eh]) continue;
-      seenHashes[eh] = true;
-      unique.push(hydrateExtraItem(ex));
+      var ex = normalizeFfprobe(extras[j]);
+      var ek = torrentDedupeKey(ex);
+      if (!ek) continue;
+      if (ek in byKey) {
+        var idx = byKey[ek];
+        if (isBetterDuplicate(ex, results[idx])) {
+          results[idx] = ex._oledExtra ? hydrateExtraItem(ex) : ex;
+        }
+        continue;
+      }
+      byKey[ek] = -1;
+      uniqueExtras.push(ex._oledExtra ? hydrateExtraItem(ex) : ex);
     }
-    unique.sort(function (a, b) { return (Number(b.Seeders) || 0) - (Number(a.Seeders) || 0); });
-    for (var k = 0; k < unique.length && k < 45; k++) {
-      results.push(unique[k]);
+    uniqueExtras.sort(function (a, b) { return (Number(b.Seeders) || 0) - (Number(a.Seeders) || 0); });
+    for (var u = 0; u < uniqueExtras.length; u++) {
+      if (uniqueExtras[u]._oledExtra && added >= 45) continue;
+      results.push(uniqueExtras[u]);
+      added++;
     }
+    return added;
+  }
+
+  function lastNumber(value) {
+    return parseInt(String(value || '').split('-').pop(), 10) || 0;
+  }
+
+  function detectSeason(el) {
+    var general = (el && el.general) || {};
+    var s = lastNumber(general.season);
+    if (s) return s;
+    var title = String((el && el.Title) || '');
+    var m = title.match(/(?:сезон|season|тв)[\s._-]*(\d{1,2})/i) ||
+      title.match(/(\d{1,2})\s*(?:сезон|season)/i) ||
+      title.match(/\bS(\d{1,2})(?:E\d{1,3}|\b)/i);
+    return m ? (parseInt(m[1], 10) || 0) : 0;
+  }
+
+  function detectEpisode(el) {
+    var general = (el && el.general) || {};
+    var ep = lastNumber(general.episodes);
+    if (ep) return ep;
+    var title = String((el && el.Title) || '');
+    var m = title.match(/(?:серії|серии|серій|серий|эпиз(?:од(?:ы|ов)?)?|ep\.?)\s*(?:\d+\s*[-–]\s*)?(\d{1,3})/i) ||
+      title.match(/\bS\d{1,2}E(?:\d+\s*[-–]\s*)?(\d{1,3})\b/i);
+    return m ? (parseInt(m[1], 10) || 0) : 0;
+  }
+
+  function capTopTorrents(results, movie, maxResults) {
+    if (!Array.isArray(results) || !maxResults || results.length <= maxResults) return results;
+    var options = torrentOptions(movie);
+    var scored = results.map(function (el, index) {
+      var meta = Suite.analyzeTorrent(el, options);
+      return {
+        el: el,
+        index: index,
+        score: meta.score,
+        seeders: meta.seeders,
+        hasRus: meta.hasRus,
+        hasUkr: meta.hasUkr,
+        season: options.isSeries ? detectSeason(el) : 0,
+        episode: options.isSeries ? detectEpisode(el) : 0
+      };
+    });
+
+    scored.sort(function (a, b) {
+      if (options.isSeries && (b.season !== a.season || b.episode !== a.episode)) {
+        return (b.season - a.season) || (b.score - a.score) || (b.episode - a.episode);
+      }
+      return (b.score - a.score) || (b.seeders - a.seeders) || (a.index - b.index);
+    });
+
+    var picked = [];
+    var chosenIdx = {};
+    function take(entry) {
+      if (!entry || chosenIdx[entry.index] || picked.length >= maxResults) return false;
+      chosenIdx[entry.index] = true;
+      picked.push(entry);
+      return true;
+    }
+
+    // Reserve balanced top slots for UA and RU so language filters keep strong options after capping.
+    var langReserve = Math.min(18, Math.floor(maxResults * 0.25));
+    var uaTaken = 0;
+    var ruTaken = 0;
+    for (var i = 0; i < scored.length && (uaTaken < langReserve || ruTaken < langReserve); i++) {
+      var it = scored[i];
+      if (it.hasUkr && uaTaken < langReserve && take(it)) uaTaken++;
+      else if (it.hasRus && ruTaken < langReserve && take(it)) ruTaken++;
+    }
+
+    // For series, ensure every discovered season keeps its top releases before filling remaining slots.
+    if (options.isSeries) {
+      var bySeason = {};
+      var seasons = [];
+      for (var s = 0; s < scored.length; s++) {
+        var sk = String(scored[s].season);
+        if (!bySeason[sk]) {
+          bySeason[sk] = [];
+          seasons.push(scored[s].season);
+        }
+        bySeason[sk].push(scored[s]);
+      }
+      seasons.sort(function (a, b) { return b - a; });
+      var perSeason = Math.max(4, Math.floor((maxResults - picked.length) / Math.max(seasons.length, 1)));
+      for (var si = 0; si < seasons.length && picked.length < maxResults; si++) {
+        var bucket = bySeason[String(seasons[si])];
+        var tookHere = 0;
+        for (var bi = 0; bi < bucket.length && tookHere < perSeason && picked.length < maxResults; bi++) {
+          if (take(bucket[bi])) tookHere++;
+        }
+      }
+    }
+
+    // Fill remaining slots strictly by highest score.
+    for (var f = 0; f < scored.length && picked.length < maxResults; f++) {
+      take(scored[f]);
+    }
+
+    picked.sort(function (a, b) {
+      return (options.isSeries && (b.season - a.season || b.episode - a.episode)) ||
+        (b.score - a.score) || (a.index - b.index);
+    });
+
+    results.length = 0;
+    for (var p = 0; p < picked.length; p++) results.push(picked[p].el);
+    return results;
   }
 
   Suite.parseTorrentioStream = parseTorrentioStream;
@@ -1538,18 +1939,16 @@
   Suite.resolveImdbId = resolveImdbId;
   Suite.fetchTorrentioForMovie = fetchTorrentioForMovie;
   Suite.fetchExtraTorrents = fetchExtraTorrents;
-
-  function lastNumber(value) {
-    return parseInt(String(value || '').split('-').pop(), 10) || 0;
-  }
+  Suite.resolveSearchQueries = resolveSearchQueries;
+  Suite.capTopTorrents = capTopTorrents;
 
   function sortSmart(items, movie) {
     var options = torrentOptions(movie);
     var ranked = items.map(function (el, index) {
-      var general = el.general || {};
       return {
         el: el, index: index, score: Suite.analyzeTorrent(el, options).score,
-        season: lastNumber(general.season), episode: lastNumber(general.episodes)
+        season: options.isSeries ? detectSeason(el) : 0,
+        episode: options.isSeries ? detectEpisode(el) : 0
       };
     });
     ranked.sort(function (a, b) {
@@ -1603,19 +2002,35 @@
     }
   }
 
+  function cloneShallow(obj) {
+    var out = {};
+    if (!obj) return out;
+    var keys = Object.keys(obj);
+    for (var i = 0; i < keys.length; i++) out[keys[i]] = obj[keys[i]];
+    return out;
+  }
+
   function initSmartSort() {
     if (!Lampa.Parser || typeof Lampa.Parser.get !== 'function' ||
         !Lampa.Select || typeof Lampa.Select.show !== 'function' || !Lampa.Activity) return;
     var get = Lampa.Parser.get;
     Lampa.Parser.get = function (params, complete, onerror) {
+      if (params && params._oledMulti) {
+        return get.apply(this, arguments);
+      }
+      var parserCtx = this;
       var slide = params && params.activity;
       var movie = params && params.movie;
-      var wantsExtra = !!(params && (params.component === 'torrents' || params._oledTop3) &&
-        movie && extraTorrentsEnabled() && typeof XMLHttpRequest !== 'undefined');
+      var isTorrentScreen = !!(params && (params.component === 'torrents' || params._oledTop3));
+      var wantsExtra = !!(isTorrentScreen && movie && extraTorrentsEnabled() && typeof XMLHttpRequest !== 'undefined');
+      var wantsMulti = !!(isTorrentScreen && movie && multiSearchEnabled() &&
+        !params.clarification && !params.from_search && typeof XMLHttpRequest !== 'undefined');
 
-      if (params && (params.component === 'torrents' || params._oledTop3) && typeof complete === 'function') {
-        var extraReady = !wantsExtra;
+      if (isTorrentScreen && typeof complete === 'function') {
+        var auxReady = !(wantsExtra || wantsMulti);
+        var altItems = [];
         var extraItems = [];
+        var altQueriesCount = 0;
         var nativeDone = false;
         var nativeData = null;
         var nativeFailed = false;
@@ -1625,29 +2040,48 @@
         var origError = onerror;
 
         function finalize() {
-          if (delivered || !nativeDone || !extraReady) return;
+          if (delivered || !nativeDone || !auxReady) return;
           delivered = true;
+          var hasAux = altItems.length > 0 || extraItems.length > 0;
           if (nativeFailed) {
-            if (extraItems.length) {
+            if (hasAux) {
               var fallbackData = { Results: [] };
+              mergeExtraTorrents(fallbackData.Results, altItems);
               mergeExtraTorrents(fallbackData.Results, extraItems);
+              var fbTotal = fallbackData.Results.length;
+              var fbLimit = getMaxResultsLimit();
+              if (fbLimit) capTopTorrents(fallbackData.Results, movie, fbLimit);
               if (slide && slide.component) attachSort(slide.component, fallbackData, movie);
               origComplete.call(null, fallbackData);
               if (slide && slide.component && smartEnabled() && Suite.getPref('oled_sort_active', false) === true &&
                   slide.component._oledSort && !slide.component._oledSort.active()) {
                 slide.component._oledSort.select(false);
               }
+              if (altQueriesCount > 0 && !params._oledTop3 && fallbackData.Results.length) {
+                Suite.notify(Suite.t(fbTotal > fallbackData.Results.length ? 'multi_search_done' : 'multi_search_added')
+                  .replace('{q}', String(altQueriesCount + 1))
+                  .replace('{kept}', String(fallbackData.Results.length))
+                  .replace('{total}', String(fbTotal))
+                  .replace('{added}', String(fallbackData.Results.length)));
+              }
               return;
             }
             if (typeof origError === 'function') origError.apply(null, nativeErrArgs || []);
             return;
           }
+
+          var addedAlt = 0;
+          var addedExtra = 0;
+          var totalBeforeCap = 0;
           if (nativeData && Array.isArray(nativeData.Results)) {
-            nativeData.Results.forEach(function (item) {
-              // Lampa renders ffprobe with Array.find/filter, not the ffprobe JSON wrapper.
-              if (item && item.ffprobe && Array.isArray(item.ffprobe.streams)) item.ffprobe = item.ffprobe.streams;
-            });
-            mergeExtraTorrents(nativeData.Results, extraItems);
+            nativeData.Results.forEach(normalizeFfprobe);
+            if (altItems.length) addedAlt = mergeExtraTorrents(nativeData.Results, altItems);
+            if (extraItems.length) addedExtra = mergeExtraTorrents(nativeData.Results, extraItems);
+            totalBeforeCap = nativeData.Results.length;
+            var maxLim = getMaxResultsLimit();
+            if (maxLim && totalBeforeCap > maxLim) {
+              capTopTorrents(nativeData.Results, movie, maxLim);
+            }
           }
           if (slide && slide.component) attachSort(slide.component, nativeData, movie);
           var res = origComplete.call(null, nativeData);
@@ -1655,15 +2089,85 @@
               slide.component._oledSort && !slide.component._oledSort.active()) {
             slide.component._oledSort.select(false);
           }
+          if (!params._oledTop3 && nativeData && Array.isArray(nativeData.Results)) {
+            var kept = nativeData.Results.length;
+            if (totalBeforeCap > kept && kept > 0) {
+              Suite.notify(Suite.t('multi_search_done')
+                .replace('{q}', String(altQueriesCount + 1))
+                .replace('{kept}', String(kept))
+                .replace('{total}', String(totalBeforeCap)));
+            } else if (altQueriesCount > 0 && (addedAlt + addedExtra) > 0) {
+              Suite.notify(Suite.t('multi_search_added')
+                .replace('{q}', String(altQueriesCount + 1))
+                .replace('{added}', String(addedAlt + addedExtra)));
+            }
+          }
           return res;
         }
 
-        if (wantsExtra) {
-          fetchExtraTorrents(movie, function (items) {
-            extraItems = items || [];
-            extraReady = true;
+        if (wantsExtra || wantsMulti) {
+          var auxDone = false;
+          var auxCapTimer = setTimeout(function () {
+            if (auxDone) return;
+            auxDone = true;
+            auxReady = true;
             finalize();
-          });
+          }, 3800);
+
+          function completeAux() {
+            if (auxDone) return;
+            auxDone = true;
+            clearTimeout(auxCapTimer);
+            auxReady = true;
+            finalize();
+          }
+
+          var startAux = function (resolved) {
+            var altQueries = (wantsMulti && resolved && Array.isArray(resolved.queries)) ? resolved.queries : [];
+            var englishTitle = (resolved && resolved.englishTitle) || '';
+            altQueriesCount = altQueries.length;
+            var pendingAux = (wantsExtra ? 1 : 0) + altQueries.length;
+            if (pendingAux <= 0) {
+              completeAux();
+              return;
+            }
+            function stepAux() {
+              pendingAux--;
+              if (pendingAux <= 0) completeAux();
+            }
+
+            if (wantsExtra) {
+              fetchExtraTorrents(movie, function (items) {
+                extraItems = items || [];
+                stepAux();
+              }, englishTitle);
+            }
+
+            for (var aq = 0; aq < altQueries.length; aq++) {
+              var altParams = cloneShallow(params);
+              altParams.search = altQueries[aq];
+              altParams.clarification = true;
+              altParams._oledMulti = true;
+              try {
+                get.call(parserCtx, altParams, function (altData) {
+                  if (altData && Array.isArray(altData.Results)) {
+                    for (var r = 0; r < altData.Results.length; r++) altItems.push(altData.Results[r]);
+                  }
+                  stepAux();
+                }, function () {
+                  stepAux();
+                });
+              } catch (err) {
+                stepAux();
+              }
+            }
+          };
+
+          if (wantsMulti) {
+            resolveSearchQueries(params, movie, startAux);
+          } else {
+            startAux({ queries: [], englishTitle: '' });
+          }
         }
 
         arguments[1] = function (data) {
